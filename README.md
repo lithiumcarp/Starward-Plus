@@ -20,6 +20,10 @@ Starward Plus 是基于 [Starward](https://github.com/Scighost/Starward) 的第�
 
 公开源码不附带游戏字体。未提供字体时自动使用默认字体。请勿自行重新分发未取得授权的字体，见 [字体说明](docs/GAME-FONTS.md)。
 
+## 同步上游
+
+原版跟踪分支为 `main`，Plus 开发分支为 `plus`。更新步骤和冲突处理原则见 [同步 Starward 上游](docs/UPSTREAM.md)。
+
 ## 上游与许可
 
 感谢 Scighost 和 Starward 的所有贡献者。原项目的版权声明及 MIT 许可证保留在 [LICENSE](LICENSE)。第三方组件见 [鸣谢](docs/ThirdParty.md)，各依赖的许可仍分别适用。游戏名称及相关资源的权利归各自权利人所有。
