@@ -24,7 +24,7 @@
         </Grid.ColumnDefinitions>
 
         <!--  游戏图标  -->
-        <ListView Grid.Column="1"
+        <ListView x:Name="GameIcons" Grid.Column="1"
                   AllowDrop="True"
                   IsItemClickEnabled="True"
                   ItemClick="GameIcons_ItemClick"

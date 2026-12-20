@@ -74,7 +74,17 @@ internal static class FileCache
     {
         try
         {
-            return await _fusionCache.GetOrSetAsync(url, token => GetFromCacheOrDownloadAsync(url, token), token: cancellationToken).ConfigureAwait(false);
+            var result = await _fusionCache.GetOrSetAsync(url, token => GetFromCacheOrDownloadAsync(url, token), token: cancellationToken).ConfigureAwait(false);
+            if (result != null)
+            {
+                Features.Setting.StorageCare.Touch(result);
+                if (!File.Exists(result))
+                {
+                    await _fusionCache.RemoveAsync(url).ConfigureAwait(false);
+                    return await _fusionCache.GetOrSetAsync(url, token => GetFromCacheOrDownloadAsync(url, token), token: cancellationToken).ConfigureAwait(false);
+                }
+            }
+            return result;
         }
         catch (Exception ex)
         {

@@ -69,7 +69,7 @@ public sealed partial class GameSwitcher : UserControl
                     PinnedGameIcons.Add(new PinnedGameIcon(launcher, gameInfo));
                 }
             }
-            CurrentGameIcon = PinnedGameIcons.FirstOrDefault(x => x.GameId.Id == AppConfig.CurrentGameId);
+            CurrentGameIcon = PinnedGameIcons.FirstOrDefault(x => x.GameId.Id == (_pendingSelection ?? AppConfig.CurrentGameId));
             if (CurrentGameIcon is not null)
             {
                 CurrentGameIcon.IsSelected = true;
@@ -219,24 +219,54 @@ public sealed partial class GameSwitcher : UserControl
 
 
 
-    /// <summary>
-    /// 点击没有被选择的游戏图标
-    /// </summary>
-    /// <param name="sender"></param>
-    /// <param name="e"></param>
+    // Exercise the same native ItemClick route as keyboard and pointer input.
+    internal bool InvokeIconForTest(GameId game)
+    {
+        var icon = PinnedGameIcons.First(x => x.GameId == game);
+        if (GameIcons.ContainerFromItem(icon) is ListViewItem item &&
+            Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(item)
+                ?.GetPattern(Microsoft.UI.Xaml.Automation.Peers.PatternInterface.Invoke)
+                is Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider peer)
+        {
+            peer.Invoke();
+            return true;
+        }
+        ActivateIcon(icon);
+        return false;
+    }
+
     private void GameIcons_ItemClick(object sender, ItemClickEventArgs e)
     {
         // Native ItemClick covers pointer, Enter and Space through one activation path.
-        if (e.ClickedItem is PinnedGameIcon icon && !ReferenceEquals(CurrentGameIcon, icon))
+        if (e.ClickedItem is PinnedGameIcon icon) ActivateIcon(icon);
+    }
+
+    private void ActivateIcon(PinnedGameIcon icon)
+    {
+        if (!ReferenceEquals(CurrentGameIcon, icon))
         {
             CurrentGameIcon?.IsSelected = false;
             CurrentGameIcon = icon;
             icon.IsSelected = true;
 
             CurrentGameChanged?.Invoke(this, icon);
-            AppConfig.CurrentGameId = icon.GameId.Id;
+            _pendingSelection = icon.GameId.Id;
+            _ = PersistSelectionAsync(++_selectionGeneration);
             SchedulePreload();
         }
+    }
+
+    private static string? _pendingSelection;
+    private static int _selectionGeneration;
+    private static async Task PersistSelectionAsync(int generation)
+    {
+        await Task.Delay(300);
+        if (generation == _selectionGeneration) FlushSelection();
+    }
+    internal static void FlushSelection()
+    {
+        if (_pendingSelection is string id && AppConfig.TrySetValue(id, nameof(AppConfig.CurrentGameId)))
+            _pendingSelection = null;
     }
 
     private void SchedulePreload()

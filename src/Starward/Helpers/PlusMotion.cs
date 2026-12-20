@@ -123,7 +123,7 @@ public static class PlusMotion
         {
             _root = root;
             _scanTimer = root.DispatcherQueue.CreateTimer();
-            _scanTimer.Interval = TimeSpan.FromMilliseconds(80);
+            _scanTimer.Interval = TimeSpan.FromMilliseconds(120);
             _scanTimer.IsRepeating = false;
             _scanTimer.Tick += OnScanTick;
             root.LayoutUpdated += OnLayout;
@@ -140,6 +140,7 @@ public static class PlusMotion
         private void Scan()
         {
             if (_disposed || _scanning || !_root.IsLoaded) return;
+            if (_root is MainView { SwitchingHome: true }) { _scanTimer.Start(); return; }
             _scanning = true;
             try
             {
@@ -150,9 +151,11 @@ public static class PlusMotion
             }
             finally { _scanning = false; }
         }
-        private void Visit(DependencyObject node)
+        private void Visit(DependencyObject node, Action<DependencyObject>? applyFont = null)
         {
-            if (node is ToolTip) return;
+            applyFont ??= GameTypography.JoinScan(node);
+            applyFont?.Invoke(node);
+            if (node is ToolTip or TextBlock or FontIcon or Image or PathIcon) return;
             if (node is Control { IsLoaded: true } control && ReferenceEquals(control.XamlRoot, _root.XamlRoot) &&
                 ((control is ButtonBase && control is not RepeatButton) || control is NavigationViewItem || control is ListViewItem))
             {
@@ -173,7 +176,7 @@ public static class PlusMotion
             if (node is ContentDialog dialog && !Dialogs.TryGetValue(dialog, out _)) PrepareDialog(dialog);
             // Reuse ContentDialog's own state transitions and focus management.
             int count = VisualTreeHelper.GetChildrenCount(node);
-            for (int i = 0; i < count; i++) Visit(VisualTreeHelper.GetChild(node, i));
+            for (int i = 0; i < count; i++) Visit(VisualTreeHelper.GetChild(node, i),applyFont);
         }
         private void Remove(Control control) => _controls.Remove(control);
         private void Track(FlyoutBase flyout)

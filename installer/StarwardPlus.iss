@@ -65,7 +65,8 @@ Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE-Starward.txt"; Flags:
 Source: "..\docs\ThirdParty.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\GAME-FONTS.md"; DestDir: "{app}"; DestName: "游戏字体说明.md"; Flags: ignoreversion
 Source: "Installed.marker"; DestDir: "{app}\app-{#AppVersion}"; DestName: "StarwardPlus.installed"; Flags: ignoreversion
-Source: "{#PayloadDir}\*"; DestDir: "{app}\app-{#AppVersion}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "*.pdb,StarwardPlus.Development\*,UserData\*,Cache\*,Logs\*,Backups\*,WebView2\*,StarwardPlus.storage"
+Source: "{#PayloadDir}\*.dll"; DestDir: "{app}\app-{#AppVersion}"; Flags: ignoreversion setntfscompression
+Source: "{#PayloadDir}\*"; DestDir: "{app}\app-{#AppVersion}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "\*.dll,*.pdb,StarwardPlus.Development\*,UserData\*,Cache\*,Logs\*,Backups\*,WebView2\*,StarwardPlus.storage"
 
 [Icons]
 Name: "{group}\Starward Plus"; Filename: "{app}\StarwardPlus.Launch.exe"; WorkingDir: "{app}"; IconFilename: "{app}\StarwardPlus.ico"; AppUserModelID: "LithiumCarp.StarwardPlus"

@@ -107,7 +107,10 @@ internal static class ExperienceVerification
             }
             string sample = Path.Join(AppConfig.CacheFolder, "bg", "plus-selection-b.png");
             BackgroundImageCache.Clear();
-            var first = await BackgroundImageCache.LoadAsync(sample, default);
+            var decoding = BackgroundImageCache.LoadAsync(sample, default);
+            var competing = BackgroundImageCache.LoadAsync(sample, default);
+            var first = await decoding;
+            Check(ReferenceEquals(first.Source,(await competing).Source), "Concurrent requests share a native decode");
             var second = await BackgroundImageCache.LoadAsync(sample, default);
             Check(ReferenceEquals(first.Source, second.Source), "Prepared wallpaper reuses its decoded source");
             var frame = new Image { Source = first.Source, Width = 96, Height = 54 };

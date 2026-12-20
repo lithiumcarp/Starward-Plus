@@ -62,15 +62,15 @@
                         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <StackPanel Spacing="3" VerticalAlignment="Center">
                             <TextBlock Text="管理升级备份" FontWeight="SemiBold"/>
-                            <TextBlock Text="保留最近 3 份不同的已确认备份。手动备份和未确认的备份始终保留。" Style="{StaticResource Hint}"/>
+                            <TextBlock Text="保留 3 份不同的已确认备份，最新一份保留原文件，其余压缩。跳过手动和未确认备份。" Style="{StaticResource Hint}"/>
                         </StackPanel>
                         <ToggleSwitch Grid.Column="1" x:Name="AutoSnapshots" Style="{StaticResource Switch}" Toggled="PolicyChanged" AutomationProperties.Name="管理升级备份"/>
                     </Grid>
                     <Grid ColumnSpacing="12">
                         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <StackPanel Spacing="3" VerticalAlignment="Center">
-                            <TextBlock Text="清理过期图片" FontWeight="SemiBold"/>
-                            <TextBlock Text="仅清理 30 天未使用的网络图片。不影响壁纸、登录信息或下载任务。" Style="{StaticResource Hint}"/>
+                            <TextBlock Text="管理网络缓存" FontWeight="SemiBold"/>
+                            <TextBlock Text="网络图片保留 30 天，超过 96 MiB 时优先回收 7 天未用的图片。保留常用壁纸和下载任务。" Style="{StaticResource Hint}"/>
                         </StackPanel>
                         <ToggleSwitch Grid.Column="1" x:Name="AutoImages" Style="{StaticResource Switch}" Toggled="PolicyChanged" AutomationProperties.Name="清理过期图片"/>
                     </Grid>
@@ -90,6 +90,12 @@
                         <Button Content="查看备份" Click="ShowBackups"/>
                         <Button Content="用户数据" Command="{x:Bind OpenUserDataFolderCommand}"/>
                     </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="Compress" Content="压缩历史备份" Click="CompressClicked"/>
+                        <Button x:Name="ClearWeb" Content="清理网页缓存" Click="ClearWebClicked"/>
+                    </StackPanel>
+                    <Grid x:Name="WebHost" Height="1" Width="1" Opacity="0" IsHitTestVisible="False"/>
+                    <TextBlock x:Name="CareMessage" Style="{StaticResource Hint}" Text="最新备份保留原文件，较早的备份可压缩为 ZIP。清理网页缓存会保留登录信息。"/>
                     <Button HorizontalAlignment="Left" Content="{x:Bind LastDatabaseBackupTime}" Command="{x:Bind OpenLastBackupDatabaseCommand}"
                             Visibility="{x:Bind LastDatabaseBackupTime, Converter={StaticResource ObjectToVisibilityConverter}}"/>
                     <TextBlock Text="{x:Bind s:AppConfig.UserDataFolder}" Style="{StaticResource Hint}" IsTextSelectionEnabled="True"/>

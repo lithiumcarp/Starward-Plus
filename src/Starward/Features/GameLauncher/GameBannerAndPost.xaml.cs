@@ -236,6 +236,7 @@ public sealed partial class GameBannerAndPost : UserControl
         {
             if (!IsCurrent()) return;
             ApplyContent(_hoYoPlayService.GetCachedGameContent(game));
+            if (!refresh && HasContent()) await Task.Delay(160, token);
             var request = refresh ? _refreshContent(game, token) : _fetchContent(game, token);
             if (!HasContent() && await Task.WhenAny(request, Task.Delay(180, token)) != request && IsCurrent())
                 IsContentLoading = true;

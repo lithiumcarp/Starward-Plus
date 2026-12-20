@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Media.Animation;
 using Starward.Helpers;
 using System;
 using System.Diagnostics;
+using System.Numerics;
 using System.Threading.Tasks;
 using System.Threading;
 using System.IO;
@@ -20,6 +21,8 @@ public sealed class BackgroundTransitionPresenter : Canvas
 {
     private sealed class Layer : Grid
     {
+        internal double X, Zoom = 1, Alpha = 1;
+        internal Visual Visual { get; }
         private readonly Image image = new() { Stretch = Stretch.UniformToFill };
         private readonly Grid artwork = new();
         private Image? title;
@@ -27,6 +30,8 @@ public sealed class BackgroundTransitionPresenter : Canvas
         private CancellationTokenSource? titleCancellation;
         internal Layer()
         {
+            ElementCompositionPreview.SetIsTranslationEnabled(this, true);
+            Visual = ElementCompositionPreview.GetElementVisual(this);
             artwork.Children.Add(image);
             Children.Add(artwork);
         }
@@ -109,6 +114,9 @@ public sealed class BackgroundTransitionPresenter : Canvas
     private bool fullMotion;
     private double progress = 1, startProgress;
     private TimeSpan duration;
+    private CompositionScopedBatch? batch;
+    private bool fallback;
+    private int generation;
 
     public event EventHandler<BackgroundTransitionFrame>? FrameRendered;
     public BackgroundTransitionFrame CurrentFrame { get; private set; }
@@ -142,7 +150,17 @@ public sealed class BackgroundTransitionPresenter : Canvas
         {
             foreach (var layer in layers) SizeLayer(layer);
             clip.Rect = new Rect(0, 0, ActualWidth, ActualHeight);
-            Apply(progress);
+            if (rendering)
+            {
+                var elapsed = Progress();
+                var remaining = duration-clock.Elapsed;
+                Stop();
+                progress = elapsed;
+                Apply(progress);
+                if (remaining.TotalMilliseconds < 16) Finish();
+                else Start(remaining);
+            }
+            else Apply(progress);
         };
     }
 
@@ -179,10 +197,11 @@ public sealed class BackgroundTransitionPresenter : Canvas
             // the most recent request. No XAML/GPU surface capture is involved.
             if (!finishingSoon)
             {
-                startProgress = progress;
-                duration = MotionPreferences.Duration(90, 60);
-                clock.Restart();
+                progress = Progress();
+                Stop();
+                Apply(progress);
                 finishingSoon = true;
+                Start(MotionPreferences.Duration(90, 60));
             }
         }
         else BeginLatest();
@@ -193,6 +212,7 @@ public sealed class BackgroundTransitionPresenter : Canvas
     {
         layer.Width = Math.Max(0, ActualWidth);
         layer.Height = Math.Max(0, ActualHeight);
+        layer.Visual.CenterPoint = new((float)layer.Width/2,(float)layer.Height/2,0);
     }
 
     private void BeginLatest()
@@ -202,18 +222,17 @@ public sealed class BackgroundTransitionPresenter : Canvas
         var title = latestTitle;
         latest = null;
         latestTitle = null;
+        if (rendering) progress = Progress();
         Stop();
+        Apply(progress);
         outgoing.Clear();
         foreach (var layer in layers)
         {
-            var pose = (CompositeTransform)layer.RenderTransform;
-            outgoing.Add((layer, pose.TranslateX, pose.ScaleX, layer.Opacity));
+            outgoing.Add((layer, layer.X, layer.Zoom, layer.Alpha));
             layer.SetTitle(null);
         }
         incoming = new Layer
         {
-            RenderTransformOrigin = new Point(.5, .5),
-            RenderTransform = new CompositeTransform(),
             Source = source,
         };
         SizeLayer(incoming);
@@ -227,17 +246,80 @@ public sealed class BackgroundTransitionPresenter : Canvas
         duration = MotionPreferences.Duration(700, 180);
         Apply(progress);
         if (progress == 1) { Finish(); return; }
+        Start(duration);
+    }
+
+    private double Progress() => duration <= TimeSpan.Zero ? 1 :
+        startProgress + (1 - startProgress) * Math.Min(1, clock.Elapsed.TotalMilliseconds / duration.TotalMilliseconds);
+
+    // The remaining segment of 1-(1-t)^3 is itself a cubic ease-out.
+    // Compute a pose on the UI thread only at a hand-off, resize or completion.
+    private void Start(TimeSpan remaining)
+    {
+        if (remaining <= TimeSpan.Zero || incoming is null) { Finish(); return; }
+        duration = remaining;
+        startProgress = progress;
         clock.Restart();
         rendering = true;
-        CompositionTarget.Rendering += Render;
+        int ticket = ++generation;
+        try
+        {
+            var compositor = incoming.Visual.Compositor;
+            using var ease = compositor.CreateCubicBezierEasingFunction(new(1f/3,1), new(2f/3,1));
+            batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
+            batch.Completed += (_, _) => { if (ticket == generation && rendering && !detached) Finish(); };
+            try
+            {
+                Animate(incoming,0,1,1);
+                var end = BackgroundTransitionFrame.At(1,ActualWidth,fullMotion);
+                foreach (var old in outgoing)
+                    Animate(old.Layer,old.X + end.OldX,old.Scale + (end.OldScale-1),old.Opacity);
+            }
+            finally { batch.End(); }
+
+            void Animate(Layer layer, double x, double scale, double opacity)
+            {
+                var visual = layer.Visual;
+                using var move = compositor.CreateVector3KeyFrameAnimation();
+                move.Duration = remaining;
+                move.InsertKeyFrame(0,new((float)layer.X,0,0));
+                move.InsertKeyFrame(1,new((float)x,0,0),ease);
+                visual.StartAnimation("Translation",move);
+                using var zoom = compositor.CreateVector3KeyFrameAnimation();
+                zoom.Duration = remaining;
+                zoom.InsertKeyFrame(0,new((float)layer.Zoom,(float)layer.Zoom,1));
+                zoom.InsertKeyFrame(1,new((float)scale,(float)scale,1),ease);
+                visual.StartAnimation("Scale",zoom);
+                if (opacity == layer.Alpha) return;
+                using var fade = compositor.CreateScalarKeyFrameAnimation();
+                fade.Duration = remaining;
+                fade.InsertKeyFrame(0,(float)layer.Alpha);
+                fade.InsertKeyFrame(1,(float)opacity,ease);
+                visual.StartAnimation("Opacity",fade);
+            }
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            CancelBatch();
+            fallback = true;
+        }
+        if (fallback || FrameRendered != null) CompositionTarget.Rendering += Render;
     }
 
     private void Render(object? sender, object e)
     {
-        progress = duration == TimeSpan.Zero ? 1 :
-            startProgress + (1 - startProgress) * Math.Min(1, clock.Elapsed.TotalMilliseconds / duration.TotalMilliseconds);
-        if (progress >= 1) Finish();
-        else Apply(progress);
+        if (!rendering) return;
+        progress = Progress();
+        if (fallback)
+        {
+            if (progress >= 1) Finish();
+            else Apply(progress);
+        }
+        else
+        {
+            CurrentFrame = BackgroundTransitionFrame.At(progress,ActualWidth,fullMotion);
+            FrameRendered?.Invoke(this,CurrentFrame);
+        }
     }
 
     private void Apply(double value)
@@ -257,16 +339,34 @@ public sealed class BackgroundTransitionPresenter : Canvas
 
     private static void Set(Layer layer, double x, double scale, double opacity)
     {
-        var transform = (CompositeTransform)layer.RenderTransform;
-        transform.TranslateX = x;
-        transform.ScaleX = transform.ScaleY = scale;
-        layer.Opacity = opacity;
+        layer.X = x;
+        layer.Zoom = scale;
+        layer.Alpha = opacity;
+        layer.Visual.Properties.InsertVector3("Translation",new((float)x,0,0));
+        layer.Visual.Scale = new((float)scale,(float)scale,1);
+        layer.Visual.Opacity = (float)opacity;
+    }
+
+    private void CancelBatch()
+    {
+        generation++;
+        if (batch is null) return;
+        foreach (var layer in layers)
+        {
+            layer.Visual.StopAnimation("Translation");
+            layer.Visual.StopAnimation("Scale");
+            layer.Visual.StopAnimation("Opacity");
+        }
+        batch.Dispose();
+        batch = null;
     }
 
     private void Stop()
     {
         CompositionTarget.Rendering -= Render;
         rendering = false;
+        CancelBatch();
+        fallback = false;
         clock.Stop();
     }
 

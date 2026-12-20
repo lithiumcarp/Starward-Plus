@@ -114,7 +114,7 @@ internal static class AccentColorHelper
 
     public static void ChangeAppAccentColor(Color? color)
     {
-        if (color is null)
+        if (color is null || (Application.Current.Resources.TryGetValue("SystemAccentColor", out var existing) && existing is Color old && old.Equals(color.Value)))
         {
             return;
         }

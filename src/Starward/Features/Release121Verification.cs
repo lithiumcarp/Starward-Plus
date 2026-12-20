@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
@@ -90,6 +91,12 @@ internal static class Release121Verification
             var storage=(FileManageSetting)host.Content;
             Check(((Grid)storage.FindName("Bar")).ActualWidth>0 && ((Button)storage.FindName("Review")).ActualWidth>0,
                 "Storage and maintenance page fits compact window");
+            if (Environment.GetEnvironmentVariable("PLUS_TEST_DISK_CACHE")=="1" &&
+                Environment.GetCommandLineArgs().Any(x=>x.StartsWith("--plus-root64=")) && StorageCare.Entry==null)
+            {
+                await storage.ClearDiskCacheAsync();
+                Check(true,"Isolated WebView2 DiskCache clear completed");
+            }
             results.AddRange(await Task.Run(StorageVerification.Run));
         }
         finally

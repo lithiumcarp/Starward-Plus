@@ -292,6 +292,52 @@ public sealed partial class FileManageSetting : PageBase
         catch (Exception e) { InAppToast.MainWindow?.Error(e); }
     }
 
+    private async void CompressClicked(object sender,RoutedEventArgs args)
+    {
+        if (_busy) return;
+        Compress.IsEnabled=false;
+        try
+        {
+            var confirm=new ContentDialog { Title="压缩历史安装备份", XamlRoot=XamlRoot,
+                Content="保留最新一份原始备份。其余可识别的安装前备份（含早期安装器创建的备份）将逐一压缩，解压校验一致后替换为 Snapshot.zip。手动备份和待确认备份会跳过。",
+                PrimaryButtonText="压缩",CloseButtonText="取消",DefaultButton=ContentDialogButton.Close };
+            if (await confirm.ShowWithMotionAsync()!=ContentDialogResult.Primary) return;
+            CareMessage.Text="正在压缩并逐个校验备份…";
+            Review.IsEnabled=Rescan.IsEnabled=false;
+            var result=await Task.Run(()=>StorageCare.CompressSnapshots(PlusIdentity.Paths,true));
+            CareMessage.Text=$"已压缩 {result.Count} 份，节省 {Size(result.Saved)}。"+(result.Failed>0?$" 有 {result.Failed} 份未完成，请保留原目录。":"");
+        }
+        catch (Exception ex) { CareMessage.Text=ex.Message; }
+        finally { Compress.IsEnabled=true; if (IsLoaded) await RefreshAsync(); }
+    }
+
+    internal async Task ClearDiskCacheAsync()
+    {
+        var browser=new WebView2 { IsTabStop=false };
+        WebHost.Children.Add(browser);
+        try
+        {
+            await browser.EnsureCoreWebView2Async();
+            await browser.CoreWebView2.Profile.ClearBrowsingDataAsync(
+                Microsoft.Web.WebView2.Core.CoreWebView2BrowsingDataKinds.DiskCache);
+        }
+        finally { browser.Close(); WebHost.Children.Remove(browser); }
+    }
+
+    private async void ClearWebClicked(object sender,RoutedEventArgs args)
+    {
+        ClearWeb.IsEnabled=false;
+        try
+        {
+            CareMessage.Text="正在清理网页磁盘缓存…";
+            await ClearDiskCacheAsync();
+            CareMessage.Text="已清理网页磁盘缓存，登录信息和站点数据已保留。";
+            if (IsLoaded) await RefreshAsync();
+        }
+        catch (Exception ex) { CareMessage.Text="网页缓存清理未完成。"+ex.Message; }
+        finally { ClearWeb.IsEnabled=true; }
+    }
+
     private async void MaintainClicked(object sender,RoutedEventArgs args)
     {
         bool repair=ReferenceEquals(sender,Repair);
@@ -360,7 +406,7 @@ public sealed partial class FileManageSetting : PageBase
             foreach(var group in _items.GroupBy(i=>i.Kind))
             {
                 var box=new CheckBox { Content=$"{group.Key} · {group.Count()} 项   {Size(group.Sum(x=>x.Bytes))}",
-                    IsChecked=group.Key!=StorageCare.History, Tag=group.Key };
+                    IsChecked=group.Key is not (StorageCare.History or StorageCare.Wallpapers), Tag=group.Key };
                 list.Children.Add(box);
                 choices.Add(box);
                 if (group.Key!=StorageCare.Images)

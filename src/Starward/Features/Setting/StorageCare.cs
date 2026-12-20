@@ -12,11 +12,11 @@ using Microsoft.UI.Xaml;
 
 namespace Starward.Features.Setting;
 
-internal static class StorageCare
+internal static partial class StorageCare
 {
     internal record Item(string Folder, string Kind, long Bytes, string Fingerprint);
     internal record Summary(long[] Sizes, List<Item> Items, int Skipped);
-    internal const string Versions = "旧版程序", Snapshots = "自动备份", Images = "过期图片", History = "历史备份";
+    internal const string Versions = "旧版程序", Snapshots = "自动备份", Images = "网络缓存", Wallpapers = "已替换的官方壁纸", History = "历史备份";
     private static readonly object Gate = new();
     private static readonly string AppDir = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
     private static readonly string Home = Path.GetDirectoryName(AppDir)!;
@@ -91,6 +91,7 @@ internal static class StorageCare
                 if (!first && !newBackup && File.GetLastWriteTimeUtc(ready)>DateTime.UtcNow.AddDays(-1)) return;
                 if (retry || backups || images)
                     Clean(Scan(false,retry,backups,images).Items,false);
+                if (backups && AutoSnapshots && Entry != null) CompressSnapshots(PlusIdentity.Paths,false);
                 if (Regular(ready)) File.SetLastWriteTimeUtc(ready,DateTime.UtcNow);
             });
         }
@@ -151,6 +152,8 @@ internal static class StorageCare
         if (!BackupName.IsMatch(Path.GetFileName(folder)) || !SafeDir(folder)) return null;
         var files=Directory.GetFileSystemEntries(folder).Order(StringComparer.Ordinal).ToArray();
         if (files.Any(x=>!Regular(x))) return null;
+        if (!confirming && File.Exists(Path.Combine(folder,Archive)))
+            return ReadArchive(folder,files);
         string db=Path.Combine(folder,"StarwardDatabase.db");
         if (!Regular(db)) return null;
         using (var f=File.OpenRead(db))
@@ -204,15 +207,7 @@ internal static class StorageCare
                 if (!seen.Add(item.Fingerprint) || seen.Count>3) items.Add(item);
             }
         }
-        var cache=Path.Combine(paths.Cache,"cache");
-        if (images && SafeDir(paths.Cache) && SafeDir(cache))
-        foreach (var file in Directory.EnumerateFiles(cache))
-        {
-            if (!CacheName.IsMatch(Path.GetFileName(file)) || !Regular(file)) continue;
-            var info=new FileInfo(file);
-            var last=info.LastAccessTimeUtc>info.LastWriteTimeUtc ? info.LastAccessTimeUtc : info.LastWriteTimeUtc;
-            if (last<DateTime.UtcNow.AddDays(-30)) items.Add(new(file,Images,info.Length,info.LastWriteTimeUtc.Ticks.ToString()));
-        }
+        if (images && SafeDir(paths.Cache)) AddCacheCandidates(paths,items,legacy);
         return items;
     }
 
@@ -252,13 +247,21 @@ internal static class StorageCare
             if (approved.Count==0) return 0;
             var wanted=approved.ToHashSet();
             long total=0;
-            var current=Scan(manual,approved.Any(x=>x.Kind==Versions),approved.Any(x=>x.Kind is Snapshots or History),approved.Any(x=>x.Kind==Images));
+            var current=Scan(manual,approved.Any(x=>x.Kind==Versions),approved.Any(x=>x.Kind is Snapshots or History),approved.Any(x=>x.Kind is Images or Wallpapers));
             foreach (var item in current.Items.Where(wanted.Contains))
             try
             {
                 if (!manual && (Entry==null || (item.Kind==Versions && !AutoVersions) ||
                     (item.Kind==Snapshots && !AutoSnapshots) || (item.Kind==Images && !AutoImages))) continue;
-                if (item.Kind==Images) File.Delete(item.Folder);
+                if (item.Kind is Images or Wallpapers)
+                {
+                    if (item.Kind==Wallpapers && !manual) continue;
+                    if (!Regular(item.Folder) || CacheInUse(item.Folder)) continue;
+                    var info=new FileInfo(item.Folder);
+                    if (info.Length!=item.Bytes || info.LastWriteTimeUtc.Ticks.ToString()!=item.Fingerprint) continue;
+                    using (File.Open(item.Folder,FileMode.Open,FileAccess.Read,FileShare.None)) { }
+                    File.Delete(item.Folder);
+                }
                 else
                 {
                     if (item.Kind==Versions && (Entry==null || !Regular(Path.Combine(AppDir,"Plus.ready")))) continue;

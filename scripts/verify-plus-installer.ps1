@@ -67,7 +67,7 @@ try {
     [IO.Directory]::CreateDirectory($data) | Out-Null
     [IO.Directory]::CreateDirectory($desktop) | Out-Null
     [IO.File]::WriteAllText($legacyProbe, 'owned by user')
-    $oldSetup = Join-Path $root 'artifacts/installers/StarwardPlus-1.2.1-Setup-Test.exe'
+    $oldSetup = Join-Path $root 'artifacts/installers/StarwardPlus-1.2.2-Setup-Test.exe'
     if (!$FreshInstall -and (Test-Path $oldSetup)) {
         Install $oldSetup 'first'
         [IO.File]::WriteAllText($legacyProbe, 'owned by user')
@@ -77,7 +77,7 @@ try {
         $previous = ReadLocation
         $shell = New-Object -ComObject WScript.Shell
         $shortcut = $shell.CreateShortcut($link)
-        $shortcut.TargetPath = Join-Path $program 'app-1.2.1/StarwardPlus.exe'
+        $shortcut.TargetPath = Join-Path $program 'app-1.2.2/StarwardPlus.exe'
         $shortcut.WorkingDirectory = Split-Path $shortcut.TargetPath
         $shortcut.IconLocation = $shortcut.TargetPath + ',0'
         $shortcut.Save()
@@ -86,10 +86,10 @@ try {
         $otherShortcut.TargetPath = Join-Path $workspace 'unrelated.exe'
         $otherShortcut.Save()
         $otherHash = (Get-FileHash $otherLink).Hash
-        Install $setup 'upgrade-from-1.2.1'
+        Install $setup 'upgrade-from-1.2.2'
         Check ($shell.CreateShortcut($link).TargetPath -eq (Join-Path $program "StarwardPlus.Launch.exe").Replace('/', '\')) 'Upgrade retargets the existing desktop shortcut'
         Check ((Get-FileHash $otherLink).Hash -eq $otherHash) 'An unrelated desktop shortcut is untouched'
-        Check ((ReadLocation)[2] -eq $previous[2]) 'Upgrade from 1.2.1 keeps the data identity'
+        Check ((ReadLocation)[2] -eq $previous[2]) 'Upgrade from 1.2.2 keeps the data identity'
         $backupConfig = @(Get-ChildItem (Join-Path $data 'Backups') -Filter config.ini -File -Recurse)
         Check ($backupConfig.Count -eq 1 -and (Get-FileHash $backupConfig[0].FullName).Hash -eq $configHash -and (Get-FileHash $config).Hash -eq $configHash) 'Upgrade preserves and backs up configuration before first database creation'
     } else {
@@ -106,11 +106,11 @@ try {
     $pointer = Join-Path $program 'StarwardPlus.current'
     Check (([IO.File]::ReadAllLines($pointer))[0] -eq $version -and (Test-Path $entry)) 'Stable entry resolves installed release'
     if (!$FreshInstall -and (Test-Path $oldSetup)) {
-        Check (([IO.File]::ReadAllLines($pointer))[1] -eq '1.2.1' -and (Test-Path "$program/app-1.2.1/StarwardPlus.exe")) 'Old release retained for failed first start'
+        Check (([IO.File]::ReadAllLines($pointer))[1] -eq '1.2.2' -and (Test-Path "$program/app-1.2.2/StarwardPlus.exe")) 'Old release retained for failed first start'
         Check ($shell.CreateShortcut($link).IconLocation -like '*StarwardPlus.ico*') 'Old icon reference points at permanent icon'
         $customPath = Join-Path $desktop 'renamed.lnk'
         $custom = $shell.CreateShortcut($customPath)
-        $custom.TargetPath = Join-Path $program 'app-1.2.1/StarwardPlus.exe'
+        $custom.TargetPath = Join-Path $program 'app-1.2.2/StarwardPlus.exe'
         $custom.Arguments = '--hide'
         $custom.IconLocation = "$env:WINDIR\System32\shell32.dll,5"
         $custom.Save()
@@ -136,6 +136,15 @@ try {
     Check ($before.Count -eq $after.Count -and @($before.Keys | Where-Object { $before[$_] -ne $after[$_] }).Count -eq 0) 'Same-version reinstall preserves all UserData bytes'
     Check (!(Test-Path $wrong) -and (ReadLocation)[1] -eq $data) 'Update ignores a replacement data address and inherits the original'
     Check (@(Get-ChildItem (Join-Path $data 'Backups') -Recurse -Filter StarwardDatabase.db).Count -gt 0) 'Upgrade creates a database backup'
+    if (!$FreshInstall -and (Test-Path $oldSetup)) {
+        Install $oldSetup 'rollback-to-1.2.2'
+        Check ((ReadLocation)[1] -eq $data -and ([IO.File]::ReadAllLines($pointer))[0] -eq '1.2.2') 'Rollback preserves data location and restores stable entry'
+        Check (SameFiles $before (HashData)) 'Rollback leaves all user data byte-identical'
+        $rollback = Start-Process -FilePath $entry -ArgumentList '--verify-files 1.2.2' -WindowStyle Hidden -PassThru -Wait
+        Check ($rollback.ExitCode -eq 0) 'Restored 1.2.2 passes manifest checks'
+        Install $setup 'upgrade-after-rollback'
+        Check ((SameFiles $before (HashData)) -and ([IO.File]::ReadAllLines($pointer))[0] -eq $version) 'Upgrade after rollback preserves user data'
+    }
     $future = '99.0.0-installer-test'
     $futureManifest=Join-Path $root ".build/plus-entry/manifests/$future.sha256"
     Copy-Item -LiteralPath "$root/.build/plus-entry/manifests/$version.sha256" -Destination $futureManifest
@@ -207,6 +216,12 @@ try {
     Check (SameFiles $appendedSource (HashFolder $source)) 'Incremental import keeps the updated original source unchanged'
     $native = VerifyInstalled
     Check ($native.Passed -and $native.DllSHA256 -eq $payloadHash) "Installed app starts after incremental and repeated import ($($native.Checks.Count) native checks)"
+    if (!$FreshInstall -and (Test-Path $oldSetup)) {
+        Install $oldSetup 'final-rollback'
+        $app = Join-Path $program 'app-1.2.2'
+        $prior = VerifyInstalled
+        Check ($prior.Passed -and $prior.DllSHA256 -eq (Get-FileHash "$root/artifacts/StarwardPlus-Installer-1.2.2/app-1.2.2/StarwardPlus.dll").Hash) "Rolled back 1.2.2 starts against upgraded test data ($($prior.Checks.Count) checks)"
+    }
     $result = @{ EntrySHA256=(Get-FileHash "$root/installer/Entry.cs").Hash; Passed=$true; Checks=$checks; PayloadSHA256=(Get-FileHash (Join-Path $payload 'StarwardPlus.dll')).Hash; ScriptSHA256=(Get-FileHash (Join-Path $root 'installer/StarwardPlus.iss')).Hash; BridgeSHA256=(Get-FileHash (Join-Path $root 'installer/EngineBridge.iss')).Hash; NativeChecks=$native.Checks.Count; Workspace=$workspace }
     $result | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $root '.build/installer-validation.json')
     $p = Start-Process -FilePath $uninstaller -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -WindowStyle Hidden -Wait -PassThru

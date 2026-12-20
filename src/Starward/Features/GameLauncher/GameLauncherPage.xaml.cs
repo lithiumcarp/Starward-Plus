@@ -78,6 +78,8 @@ public sealed partial class GameLauncherPage : PageBase
 
     protected override void OnUnloaded()
     {
+        processTimer?.Dispose();
+        processTimer = null!;
         _entrance?.Dispose(); _entrance = null;
         WeakReferenceMessenger.Default.UnregisterAll(this);
         RuntimeBudget.Changed -= ApplyBudget;
@@ -288,7 +290,15 @@ public sealed partial class GameLauncherPage : PageBase
             CheckingGame = true;
             CancellationToken cancellation = _checkGameVersionTokenSource.Token;
 
-            GameInstallPath = GameLauncherService.GetGameInstallPath(CurrentGameId, out bool storageRemoved);
+            var id = CurrentGameId;
+            var location = await Task.Run(() =>
+            {
+                var path = GameLauncherService.GetGameInstallPath(id, out bool removed);
+                return (path, removed);
+            }, cancellation);
+            cancellation.ThrowIfCancellationRequested();
+            var (path, storageRemoved) = location;
+            GameInstallPath = path;
             IsInstallPathRemovableTipEnabled = storageRemoved;
             if (GameInstallPath is null || storageRemoved)
             {
@@ -315,6 +325,7 @@ public sealed partial class GameLauncherPage : PageBase
                 return;
             }
             await CheckGameRunningAsync(cancellation);
+            await Task.Delay(140, cancellation);
             (latestGameVersion, predownloadGameVersion) = await _gameLauncherService.GetLatestGameVersionAsync(CurrentGameId, cancellation);
             if (latestGameVersion > localGameVersion)
             {
@@ -357,7 +368,7 @@ public sealed partial class GameLauncherPage : PageBase
                 }
             }
         }
-        catch (OperationCanceledException) when (UnloadCancellationToken.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (check?.IsCancellationRequested == true) { }
         catch (miHoYoApiException ex) when (ex.ReturnCode is -100 or -403)
         {
             if (ex.ReturnCode is -100)
@@ -373,7 +384,15 @@ public sealed partial class GameLauncherPage : PageBase
         {
             _logger.LogError(ex, "Check game version");
         }
-        finally { if (ReferenceEquals(check, _checkGameVersionTokenSource)) CheckingGame = false; }
+        finally
+        {
+            if (ReferenceEquals(check, _checkGameVersionTokenSource))
+            {
+                _checkGameVersionTokenSource = null;
+                CheckingGame = false;
+            }
+            check?.Dispose();
+        }
     }
 
 
@@ -569,7 +588,9 @@ public sealed partial class GameLauncherPage : PageBase
     {
         try
         {
-            GameProcess = await _gameLauncherService.GetGameProcessAsync(CurrentGameId, cancellation);
+            var running = await _gameLauncherService.GetGameProcessAsync(CurrentGameId, cancellation);
+            if (cancellation.IsCancellationRequested) return false;
+            GameProcess = running;
             if (GameProcess != null)
             {
                 GameState = GameState.GameIsRunning;

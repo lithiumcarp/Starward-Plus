@@ -7,9 +7,9 @@
 		<RootNamespace>Starward</RootNamespace>
         <AssemblyName>StarwardPlus</AssemblyName>
         <Product>Starward Plus</Product>
-        <Version>1.2.2</Version>
-        <AssemblyVersion>1.2.2.0</AssemblyVersion>
-        <FileVersion>1.2.2.0</FileVersion>
+        <Version>1.2.3</Version>
+        <AssemblyVersion>1.2.3.0</AssemblyVersion>
+        <FileVersion>1.2.3.0</FileVersion>
         <InformationalVersion>$(Version)</InformationalVersion>
 		<Nullable>enable</Nullable>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>

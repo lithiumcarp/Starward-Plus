@@ -64,6 +64,53 @@ internal static class StorageVerification
                 File.SetLastAccessTimeUtc(path,DateTime.UtcNow.AddDays(-40));
             }
             Check(StorageCare.Candidates(paths,false,false,true).Count==1,"Only expired hashed image is eligible");
+            var stale=Path.Combine(cache.FullName,new string('B',48)+".tmp");
+            File.WriteAllText(stale,"partial");
+            File.SetLastWriteTimeUtc(stale,DateTime.UtcNow.AddDays(-45));
+            File.SetLastAccessTimeUtc(stale,DateTime.UtcNow.AddDays(-45));
+            Check(StorageCare.Candidates(paths,true,false,true).All(x=>x.Folder!=stale),"Partial image with no complete replacement survives");
+            File.WriteAllText(stale[..^4],"finished");
+            Check(StorageCare.Candidates(paths,true,false,true).Any(x=>x.Folder==stale),"Superseded stale image partial can be removed");
+            var newest=Path.Combine(paths.Backups,"BeforeInstall-20261209-010203-123");
+            var historic=Path.Combine(paths.Backups,"BeforeInstall-20261208-010203-123");
+            var locked=Path.Combine(paths.Backups,"BeforeInstall-20261207-010203-124");
+            byte[] source=new byte[65536];
+            "SQLite format 3\0"u8.CopyTo(source);
+            foreach (string dir in new[]{newest,historic,locked})
+            {
+                Directory.CreateDirectory(dir);
+                File.WriteAllBytes(Path.Combine(dir,"StarwardDatabase.db"),source);
+                File.WriteAllText(Path.Combine(dir,"config.ini"),"test");
+            }
+            using (File.Open(Path.Combine(locked,"StarwardDatabase.db"),FileMode.Open,FileAccess.Read,FileShare.None))
+            {
+                var result=StorageCare.CompressSnapshots(paths,true);
+                Check(result.Count==1 && result.Saved>60000,"Only older eligible snapshots compressed");
+            }
+            Check(File.Exists(Path.Combine(newest,"StarwardDatabase.db")) && File.Exists(Path.Combine(locked,"StarwardDatabase.db")),
+                "Newest and locked snapshots retain originals");
+            Check(File.Exists(Path.Combine(paths.Backups,"BeforeInstall-20261207-010203-123",".plus-pending")),
+                "Pending snapshot excluded from archive");
+            string zipped=Path.Combine(historic,"Snapshot.zip");
+            using (var zip=System.IO.Compression.ZipFile.OpenRead(zipped))
+            {
+                using var stream=zip.GetEntry("StarwardDatabase.db")!.Open();
+                Check(SHA256.HashData(stream).SequenceEqual(SHA256.HashData(source)) && zip.Entries.Count==2,
+                    "Stored ZIP restores database bytes and config");
+            }
+            File.AppendAllText(zipped,"changed");
+            Check(!StorageCare.Candidates(paths,true,true,false).Any(x=>x.Folder==historic),"Tampered archive is never reclaimed");
+            // The first half of an interrupted archive must never be a deletion candidate.
+            File.WriteAllText(Path.Combine(locked,"Snapshot.zip"),"partial");
+            Check(!StorageCare.Candidates(paths,true,true,false).Any(x=>x.Folder==locked)
+                && File.Exists(Path.Combine(locked,"StarwardDatabase.db")), "Incomplete ZIP leaves original snapshot protected");
+            string medium=Path.Combine(cache.FullName,new string('C',48));
+            using (var disk=File.Create(medium)) disk.SetLength(97L*1024*1024);
+            File.SetLastWriteTimeUtc(medium,DateTime.UtcNow.AddDays(-8));
+            File.SetLastAccessTimeUtc(medium,DateTime.UtcNow.AddDays(-8));
+            Check(StorageCare.Candidates(paths,false,false,true).Any(x=>x.Folder==medium),"Over-budget images follow age order");
+            StorageCare.Touch(medium);
+            Check(!StorageCare.Candidates(paths,false,false,true).Any(x=>x.Folder==medium),"Active image stays cached even when over budget");
             return checks;
         }
         finally { root.Delete(true); }

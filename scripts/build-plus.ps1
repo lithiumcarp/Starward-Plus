@@ -1,4 +1,4 @@
-param([switch]$NoRestore, [string]$OutputRoot, [ValidateSet("Debug","Release")][string]$Configuration = "Release")
+param([switch]$TrialTrim, [switch]$TrialOptimizer, [switch]$NoRestore, [string]$OutputRoot, [ValidateSet("Debug","Release")][string]$Configuration = "Release")
 $ErrorActionPreference = 'Stop'
 $sourceRoot = Split-Path $PSScriptRoot
 $plusVersion = [regex]::Match((Get-Content (Join-Path $sourceRoot 'src/Starward/PlusIdentity.cs') -Raw), 'const string Version = "([^"]+)"').Groups[1].Value
@@ -20,6 +20,15 @@ New-Item -ItemType Directory -Path (Join-Path $sourceRoot '.build') -Force | Out
 $arguments = @('publish','src/Starward/Starward.csproj','-c',$Configuration,'-r','win-x64','-p:Platform=x64',"-p:Version=$plusVersion",'-p:CsWinRTAotOptimizerEnabled=false','-p:PublishReadyToRun=false','-p:PublishTrimmed=false','-p:EnableTrimAnalyzer=false','-o',$appOutput,'--nologo','-v:minimal')
 $winmd = Join-Path $env:NUGET_PACKAGES 'microsoft.windows.sdk.net.ref/10.0.26100.87/winmd'
 if (Test-Path -LiteralPath $winmd) { $arguments += "-p:CsWinRTWindowsMetadata=$winmd" }
+if ($TrialTrim -or $TrialOptimizer) {
+    if (!$outputRoot.StartsWith((Join-Path $sourceRoot '.build')+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw '裁剪实验只能在独立的 .build 目录进行。' }
+    $arguments = @($arguments | Where-Object { $_ -notmatch '^-p:(CsWinRTAotOptimizerEnabled|PublishTrimmed|EnableTrimAnalyzer)=' })
+    $arguments += @('-p:CsWinRTAotOptimizerEnabled=true', '-p:TrimMode=partial', '-p:TrimmerSingleWarn=false',
+        ('-p:PublishTrimmed='+$TrialTrim.IsPresent.ToString().ToLowerInvariant()),'-p:EnableTrimAnalyzer=true')
+}
+# The SDK's default intermediate dependency manifest can survive a change
+# in trim mode. Never reuse it across a trial and the normal build.
+$arguments += "-p:PublishDepsFilePath=$appOutput\StarwardPlus.deps.json"
 if ($NoRestore) { $arguments += '--no-restore' }
 Push-Location $sourceRoot
 try {
@@ -36,6 +45,9 @@ try {
     Copy-Item (Join-Path $sourceRoot 'docs/GAME-FONTS.md') $noticeRoot
 
     $dependencies = Get-Content (Join-Path $appOutput 'StarwardPlus.deps.json') -Raw | ConvertFrom-Json -AsHashtable
+    if (!$TrialTrim -and !(Select-String -Quiet -LiteralPath "$appOutput/StarwardPlus.deps.json" -SimpleMatch 'System.Runtime.CompilerServices.Unsafe.dll')) {
+        throw '未裁剪包的依赖清单不完整，请使用新的构建输出目录。'
+    }
     $packagePaths = foreach ($library in $dependencies.libraries.GetEnumerator()) {
         if ($library.Value.path) { $library.Value.path }
         elseif ($library.Key.StartsWith('runtimepack.')) { $library.Key.Substring(12).ToLowerInvariant() }

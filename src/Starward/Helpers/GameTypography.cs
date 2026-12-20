@@ -46,13 +46,27 @@ internal static class GameTypography
 
     internal static void Apply(FrameworkElement root, string? gameBiz)
     {
-        if (Scopes.TryGetValue(root, out var previous)) { previous.Restore(); Scopes.Remove(root); }
+        if (Scopes.TryGetValue(root, out var previous))
+        {
+            if (previous.Uses(ForGame(gameBiz))) return;
+            previous.Restore();
+            Scopes.Remove(root);
+        }
         if (ForGame(gameBiz) is not FontFamily font) return;
         Scopes.Add(root, new Scope(root, font));
     }
 
+    // The main view feedback scan already visits every launcher child. Let it
+    // pick up dynamic text too, while standalone pages keep their own timer.
+    internal static Action<DependencyObject>? JoinScan(DependencyObject root)
+    {
+        if (root is not Features.GameLauncher.GameLauncherPage page || !Scopes.TryGetValue(page,out var scope)) return null;
+        return scope.Join();
+    }
+
     private sealed class Scope
     {
+        internal bool Uses(FontFamily? value) => ReferenceEquals(value, _font);
         internal long ScanCount { get; private set; }
         private readonly FrameworkElement _root;
         private readonly Dictionary<object, object> _resources = new();
@@ -88,7 +102,7 @@ internal static class GameTypography
             root.Loaded += OnLoaded;
             root.Unloaded += OnUnloaded;
             root.LayoutUpdated += OnLayout;
-            Scan();
+            if (root.IsLoaded || root is not Features.GameLauncher.GameLauncherPage) Scan();
         }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
@@ -112,7 +126,21 @@ internal static class GameTypography
             }
             finally { _scanning = false; }
         }
+        internal Action<DependencyObject> Join()
+        {
+            _timer.Stop();
+            _textNodes.RemoveAll(weak => !weak.TryGetTarget(out var node) || !_savedFonts.TryGetValue(node, out _));
+            return ApplyFont;
+        }
+
         private void Visit(DependencyObject node)
+        {
+            ApplyFont(node);
+            int count = VisualTreeHelper.GetChildrenCount(node);
+            for (int i = 0; i < count; i++) Visit(VisualTreeHelper.GetChild(node, i));
+        }
+
+        private void ApplyFont(DependencyObject node)
         {
             DependencyProperty? property = node switch
             {
@@ -121,7 +149,7 @@ internal static class GameTypography
                 Control => Control.FontFamilyProperty,
                 _ => null,
             };
-            if (property is not null && !ReferenceEquals(node, _root))
+            if (property is not null && !ReferenceEquals(node, _root) && !_savedFonts.TryGetValue(node, out _))
             {
                 object local = node.ReadLocalValue(property);
                 // Explicit icon/monospace/font bindings remain authoritative.
@@ -131,17 +159,12 @@ internal static class GameTypography
                     !current.Source.Contains("Consolas", StringComparison.OrdinalIgnoreCase) &&
                     !current.Source.Contains("Cascadia", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (!_savedFonts.TryGetValue(node, out _))
-                    {
-                        _savedFonts.Add(node, new SavedFont(property, local));
-                        _textNodes.Add(new(node));
-                        if (node is FrameworkElement element) element.Unloaded += OnTextUnloaded;
-                    }
+                    _savedFonts.Add(node, new SavedFont(property, local));
+                    _textNodes.Add(new(node));
+                    if (node is FrameworkElement element) element.Unloaded += OnTextUnloaded;
                     node.SetValue(property, _font);
                 }
             }
-            int count = VisualTreeHelper.GetChildrenCount(node);
-            for (int i = 0; i < count; i++) Visit(VisualTreeHelper.GetChild(node, i));
         }
 
         private void SetResource(object key, object value)

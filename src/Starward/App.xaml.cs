@@ -184,6 +184,7 @@ public partial class App : Application
     {
         if (_exiting) return;
         _exiting = true;
+        Features.GameSelector.GameSwitcher.FlushSelection();
         Features.GameRecord.DailyNote.ReminderCenter.Stop();
         await AppConfig.GetService<Features.PlayTime.PlayTimeRecordService>().StopMonitoringAsync();
         // Plus never changes the system Game Bar associations.

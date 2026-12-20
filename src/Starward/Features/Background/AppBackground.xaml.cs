@@ -82,6 +82,8 @@ public sealed partial class AppBackground : UserControl
         get; set
         {
             if (field is not null && value is not null && field.ToString() == value.ToString()) return;
+            _previousSelection = _recentSelection;
+            _recentSelection = value;
             field = value;
             CancelPreload();
             ++_imageRequest;
@@ -141,6 +143,8 @@ public sealed partial class AppBackground : UserControl
     internal void PreviewVideo(string file) { DisposeVideoResource(); StartMediaPlayer(file); }
     internal void ReleasePreviewVideo() => DisposeVideoResource();
 
+    private GameId? _previousSelection;
+    private GameId? _recentSelection;
     private CancellationTokenSource? _preloadCancellation;
     private void CancelPreload()
     {
@@ -161,14 +165,26 @@ public sealed partial class AppBackground : UserControl
             await Task.Delay(1100, token);
             while (IsUpdateBackgroundRunning || TransitionPresenter.IsTransitioning)
                 await Task.Delay(100, token);
+            if (CurrentGameId == selected && GameBackgrounds is { Count: > 0 } catalogue)
+                Setting.StorageCare.RecordCatalogue(selected.ToString(),catalogue.SelectMany(g =>
+                    new[] { g.GameBackground.Background?.Url, g.GameBackground.Video?.Url }));
             int index = games.ToList().FindIndex(g => g == selected);
-            if (index < 0 || _windowSuspended) return;
+            if (index < 0 || _windowSuspended || RuntimeBudget.Reduced || BackgroundImageCache.UnderPressure) return;
             var neighbours = new[] { games[(index + 1) % games.Count], games[(index + games.Count - 1) % games.Count] };
-            foreach (var game in neighbours.Distinct())
+            // Preload the most likely return target last so LRU retains it.
+            var targets = neighbours.Distinct().ToList();
+            if (selected == _recentSelection && _previousSelection is { } last && last != selected && games.Contains(last))
+            {
+                targets.Remove(last);
+                if (targets.Count >= 2) targets.RemoveAt(1);
+                targets.Add(last);
+            }
+            foreach (var game in targets)
             {
                 try
                 {
                     token.ThrowIfCancellationRequested();
+                    _ = GameTypography.ForGame(game.GameBiz.Value);
                     string? file = null;
                     if (BackgroundService.TryGetCustomBgFilePath(game, out var custom))
                     {
@@ -526,12 +542,24 @@ public sealed partial class AppBackground : UserControl
         SetTheme(null, null);
         BackgroundImageSource = image.Source;
         Color? color = image.Accent;
-        AccentColorHelper.ChangeAppAccentColor(color);
-        AppConfig.AccentColor = color?.ToHex();
+        _ = ApplyAccentAfterSelectionAsync(color,cancellationToken);
         _lastBackgroundFile = file;
         if (CurrentGameId is not null) AppConfig.SetBg(CurrentGameId, Path.GetFileName(file));
     }
 
+
+    private async Task ApplyAccentAfterSelectionAsync(Color? color, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(155,token);
+            if (!IsCurrentRequest(token)) return;
+            AccentColorHelper.ChangeAppAccentColor(color);
+            AppConfig.AccentColor = color?.ToHex();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { _logger.LogWarning(ex,"Apply wallpaper color"); }
+    }
 
     private async Task SetVideoBackgroundAsync(GameBackground gameBackground, CancellationToken cancellationToken = default)
     {

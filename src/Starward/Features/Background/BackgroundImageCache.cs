@@ -24,7 +24,18 @@ internal static class BackgroundImageCache
     internal static int Count => Images.Count;
     internal static int Hits { get; private set; }
 
-    internal static void Clear() { Images.Clear(); Recent.Clear(); }
+    private static readonly Dictionary<string, Task<Entry>> Pending = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly SemaphoreSlim Decoders = new(2);
+    private static int epoch;
+    internal static bool UnderPressure
+    {
+        get
+        {
+            var gc = GC.GetGCMemoryInfo();
+            return gc.HighMemoryLoadThresholdBytes > 0 && gc.MemoryLoadBytes >= gc.HighMemoryLoadThresholdBytes * .9;
+        }
+    }
+    internal static void Clear() { epoch++; Pending.Clear(); Images.Clear(); Recent.Clear(); }
 
     internal static async Task<Entry> LoadAsync(string path, CancellationToken token)
     {
@@ -37,9 +48,40 @@ internal static class BackgroundImageCache
             Hits++;
             return cached;
         }
+        string key = $"{path}|{file.Length}|{file.LastWriteTimeUtc.Ticks}";
+        if (!Pending.TryGetValue(key, out var work))
+        {
+            Pending[key] = work = DecodeAsync(path,file,epoch);
+            _ = ObserveAsync(key,work);
+        }
+        // Abandon only this waiter. A neighbouring preload and the foreground
+        // request may still share the same native bitmap.
+        return await work.WaitAsync(token);
+    }
+
+    private static async Task ObserveAsync(string key,Task<Entry> work)
+    {
+        try { await work; }
+        catch (Exception) { /* forwarded to all active waiters */ }
+        finally { if (Pending.GetValueOrDefault(key) == work) Pending.Remove(key); }
+    }
+
+    private static async Task<Entry> DecodeAsync(string path,FileInfo file,int generation)
+    {
+        await Decoders.WaitAsync();
+        try
+        {
+            if (epoch != generation) throw new OperationCanceledException();
+            return await DecodeCoreAsync(path,file,generation);
+        }
+        finally { Decoders.Release(); }
+    }
+
+    private static async Task<Entry> DecodeCoreAsync(string path,FileInfo file,int generation)
+    {
         using var stream = File.OpenRead(path);
         var decoder = await BitmapDecoder.CreateAsync(stream.AsRandomAccessStream());
-        token.ThrowIfCancellationRequested();
+        if (epoch != generation) throw new OperationCanceledException();
         // Preserve native resolution through 4K and bound unusually large custom images.
         double ratio = Math.Min(1, 3840d / Math.Max(decoder.PixelWidth, decoder.PixelHeight));
         var transform = new BitmapTransform
@@ -50,7 +92,7 @@ internal static class BackgroundImageCache
         };
         var bitmap = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied,
             transform, ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage);
-        if (token.IsCancellationRequested) { bitmap.Dispose(); token.ThrowIfCancellationRequested(); }
+        if (epoch != generation) { bitmap.Dispose(); throw new OperationCanceledException(); }
         Color? accent;
         using (var buffer = bitmap.LockBuffer(BitmapBufferAccessMode.Read))
         using (var reference = buffer.CreateReference())
@@ -61,16 +103,18 @@ internal static class BackgroundImageCache
         var source = new SoftwareBitmapSource();
         try { await source.SetBitmapAsync(bitmap); }
         catch { source.Dispose(); bitmap.Dispose(); throw; }
-        if (token.IsCancellationRequested) { source.Dispose(); bitmap.Dispose(); token.ThrowIfCancellationRequested(); }
+
         // WinUI may consume the media frame after SetBitmapAsync completes.
         // Closing the bitmap here invalidates frames still queued for display.
         Owners.Add(source, bitmap);
         var entry = new Entry(source, accent, (long)bitmap.PixelWidth * bitmap.PixelHeight * 4, file.Length, file.LastWriteTimeUtc);
+        if (epoch != generation) return entry;
         Images.Remove(path);
         Recent.Remove(path);
-        if (entry.Bytes <= Budget)
+        long limit = UnderPressure ? Budget/2 : Budget;
+        if (entry.Bytes <= limit)
         {
-            while (Recent.First is { } first && (Images.Count >= 2 || Bytes + entry.Bytes > Budget))
+            while (Recent.First is { } first && (Images.Count >= 2 || Bytes + entry.Bytes > limit))
             {
                 Images.Remove(first.Value);
                 Recent.RemoveFirst();

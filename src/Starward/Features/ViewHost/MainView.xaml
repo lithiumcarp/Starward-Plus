@@ -349,7 +349,7 @@
             </NavigationView.PaneFooter>
 
             <Grid x:Name="ContentMotionHost" Margin="0,48,0,0">
-                <Frame Name="MainView_Frame" />
+                <Frame Name="MainView_Frame" IsNavigationStackEnabled="False" />
             </Grid>
 
         </NavigationView>

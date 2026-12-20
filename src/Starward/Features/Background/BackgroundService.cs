@@ -180,6 +180,7 @@ public class BackgroundService
     {
         cancellationToken.ThrowIfCancellationRequested();
         string cached = Path.Combine(AppConfig.CacheFolder, "bg", Path.GetFileName(url));
+        Setting.StorageCare.Touch(cached);
         if (File.Exists(cached)) return cached;
         await _fileDownload.WaitAsync(cancellationToken);
         try { return await GetBackgroundFileCoreAsync(url, cancellationToken); }
@@ -199,6 +200,7 @@ public class BackgroundService
             using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             response.EnsureSuccessStatusCode();
             fs.Position = response.Content.Headers.ContentRange?.From ?? 0;
+            if (fs.Position == 0) fs.SetLength(0);
             using var hs = await response.Content.ReadAsStreamAsync(cancellationToken);
             await hs.CopyToAsync(fs, cancellationToken);
             fs.Dispose();

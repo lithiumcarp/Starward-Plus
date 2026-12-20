@@ -80,7 +80,7 @@ internal partial class GameLauncherService
         }
         else
         {
-            GameEntryService.SetInstallPathNull(gameId);
+            GameEntryService.SetInstallPathNull(gameId,entry.InstallPath);
             return null;
         }
     }
@@ -112,7 +112,7 @@ internal partial class GameLauncherService
         }
         else
         {
-            GameEntryService.SetInstallPathNull(gameId);
+            GameEntryService.SetInstallPathNull(gameId,entry.InstallPath);
             return null;
         }
     }

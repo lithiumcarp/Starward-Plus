@@ -11,7 +11,7 @@ public static class PlusIdentity
 {
     public const string ProductName = "Starward Plus";
     public const string ExecutableName = "StarwardPlus.exe";
-    public const string Version = "1.2.2";
+    public const string Version = "1.2.3";
     public const string RegistryPath = @"Software\StarwardPlus";
     public const string Protocol = "starward-plus";
     public const string LoginProtocol = "starward-plus-hyp-login";

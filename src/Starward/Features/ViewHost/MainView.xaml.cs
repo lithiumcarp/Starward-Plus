@@ -134,6 +134,7 @@ public sealed partial class MainView : UserControl
         _feedbackScope?.Dispose();
         _feedbackScope = null;
         PlusMotion.Settle(ContentMotionHost);
+        CancelPendingHome();
         _navigation.Invalidate();
     }
 
@@ -199,6 +200,32 @@ public sealed partial class MainView : UserControl
     }
 
 
+    private int _homeGeneration;
+    private long _lastIconPress;
+    private GameLauncherPage? _retiring;
+    internal bool SwitchingHome => _retiring != null;
+    internal bool CurrentHomeReady => !SwitchingHome && MainView_Frame.Content is GameLauncherPage
+        { IsEnabled:true, IsLoaded:true, Opacity:1 } page && page.CurrentGameId == CurrentGameId;
+
+    private void CancelPendingHome()
+    {
+        ++_homeGeneration;
+        if (_retiring is not { } page) return;
+        _retiring = null;
+        if (page.CurrentGameId != CurrentGameId || !MotionPreferences.Enabled)
+            page.OpacityTransition = null;
+        page.Opacity = 1;
+        page.IsEnabled = true;
+    }
+
+    private async Task CommitHomeAsync(int ticket)
+    {
+        await Task.Delay(235);
+        if (ticket != _homeGeneration || !IsLoaded) return;
+        CancelPendingHome();
+        UpdateNavigationView();
+    }
+
     private void GameSwitcher_CurrentGameChanged(object? sender, PinnedGameIcon icon)
     {
         GameId gameId = icon.GameId;
@@ -217,7 +244,29 @@ public sealed partial class MainView : UserControl
             CurrentLauncherConfig = newConfig;
             InitializePassportUser();
         }
-        UpdateNavigationView();
+        long now = Environment.TickCount64;
+        bool burst = _lastIconPress != 0 && now - _lastIconPress < 340;
+        _lastIconPress = now;
+        if (burst && MainView_Frame.Content is GameLauncherPage previous && previous.CurrentGameId != gameId)
+        {
+            // The icon, wallpaper and title have already changed. Avoid creating
+            // controls for transient selections; never leave old commands live.
+            if (_retiring is null)
+            {
+                _retiring = previous;
+                previous.IsEnabled = false;
+                previous.OpacityTransition = MotionPreferences.Enabled
+                    ? new ScalarTransition { Duration = MotionPreferences.Duration(130,70) } : null;
+                previous.Opacity = 0;
+            }
+            CurrentGameFeatureConfig = GameFeatureConfig.FromGameId(gameId);
+            _ = CommitHomeAsync(++_homeGeneration);
+        }
+        else
+        {
+            CancelPendingHome();
+            UpdateNavigationView();
+        }
         HideLauncherConfigView();
         UpdateDragableArea();
     }
@@ -354,6 +403,7 @@ public sealed partial class MainView : UserControl
 
     internal void NavigateTo(Type? page, object? param = null, NavigationTransitionInfo? infoOverride = null)
     {
+        CancelPendingHome();
         page ??= typeof(GameLauncherPage);
         if (page.Name is nameof(BlankPage) && CurrentGameId is null)
         {

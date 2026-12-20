@@ -1,12 +1,15 @@
-# Starward Plus 1.2.2
+# Starward Plus 1.2.3
 
 基于 Scighost/Starward 0.19.6 的个人增强版，保留原版 WinUI 布局与游戏管理能力。上游提交为 7970990a251f7dfffe3920204dda12beaa3dbf5e。原作者版权与 MIT 许可证保持原样。
 
 ## 打开程序
 
-运行 StarwardPlus-1.2.2-Setup.exe。深色安装界面会识别现有 Plus，确认后沿用程序位置和资源数据。首次安装可选择这两个位置。首页显示原版 Starward 的检测结果，确认页提供默认关闭的兼容数据导入选项。具体说明见 docs/INSTALLER.md。
+公开仓库提供源码，构建方法见 [项目首页](README.md)。如已自行构建安装包，可运行 StarwardPlus-1.2.3-Setup.exe。深色安装界面会识别现有 Plus，确认后沿用程序位置和资源数据。首次安装可选择这两个位置。首页显示原版 Starward 的检测结果，确认页提供默认关闭的兼容数据导入选项。具体说明见 docs/INSTALLER.md。
 
-## 1.2.2 使用指南
+## 1.2.3 使用指南
+
+- 快速连续切换游戏时，先响应选择并切换背景，停留后再加载完整首页。公开构建未附带游戏专属字体，详见 [字体说明](docs/GAME-FONTS.md)。
+- 「应用设置 → 存储与资源管理 → 维护与恢复」新增「压缩历史备份」和「清理网页缓存」。自动备份管理会保留最新一份原始备份，较早的已确认备份可压缩归档。
 
 - 升级前从托盘退出 Plus。建议从开始菜单或安装目录的 StarwardPlus.Launch.exe 打开，避免把快捷方式指向会随版本变更的 app-* 子目录。
 - 在「应用设置 → 存储与资源管理」查看各类文件占用、清理预览和自动管理选项。检查完整性、修复快捷方式适用于安装版。若 Windows 仍保留旧固定图标，从开始菜单重新固定一次。
@@ -101,7 +104,7 @@ Plus 从空白数据开始，不读取或迁移你已安装的 Starward 的账�
 
 ## 数据与更新
 
-本构建为 Debug 预览版，直接运行时自有数据位于 EXE 旁的 `StarwardPlus.Development`，其中包含 UserData、Cache、Logs、Backups、WebView2 和 config.ini。包中不包含试验产生的数据。升级前请退出 Plus 并备份这份目录，勿直接删除有数据的旧版目录。
+以下仅适用于 Debug 开发构建。直接运行时自有数据位于 EXE 旁的 `StarwardPlus.Development`，其中包含 UserData、Cache、Logs、Backups、WebView2 和 config.ini。包中不包含试验产生的数据。升级前请退出 Plus 并备份这份目录，勿直接删除有数据的旧版目录。
 
 Debug 预览版沿用上游行为，不自动执行数据库备份；可手动备份到 Plus 自有 Backups 目录。
 
