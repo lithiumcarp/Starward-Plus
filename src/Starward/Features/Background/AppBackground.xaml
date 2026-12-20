@@ -16,20 +16,10 @@
 
     <Grid>
 
-        <swi:ImageEx HorizontalAlignment="Center"
-                     VerticalAlignment="Center"
-                     PlaceholderSource="{x:Bind PlaceholderImageSource}"
-                     PlaceholderStretch="UniformToFill"
-                     Source="{x:Bind BackgroundImageSource}"
-                     Stretch="UniformToFill"
-                     Style="{ThemeResource AppBackgroundImageExStyle}" />
+        <Grid x:Name="WallpaperPlane" SizeChanged="WallpaperPlane_SizeChanged">
+            <local:BackgroundTransitionPresenter x:Name="TransitionPresenter" />
 
-        <swi:ImageEx HorizontalAlignment="Center"
-                     VerticalAlignment="Center"
-                     PlaceholderStretch="UniformToFill"
-                     Source="{x:Bind ThemeImageUrl}"
-                     Stretch="UniformToFill"
-                     Style="{ThemeResource AppBackgroundImageExStyle}" />
+        </Grid>
 
         <Rectangle Width="00"
                    Height="400"

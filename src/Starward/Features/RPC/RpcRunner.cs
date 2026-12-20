@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
@@ -26,57 +26,44 @@ public static class RpcRunner
 
     public static void Run(string[] args)
     {
-        if (args.Length < 2 || args[1] is not RpcService.StartupMagic)
+        if (args.Length < 4 || args[1] is not RpcService.StartupMagic || !RpcStartupSecurity.ValidAuthorization(args[3]) || !int.TryParse(args[2], out int ownerPid))
         {
             return;
         }
-        if (!AppConfig.IsAdmin || !AppInstance.FindOrRegisterForKey("Starward.RPC").IsCurrent)
+        if (!AppConfig.IsAdmin || !AppInstance.FindOrRegisterForKey(PlusIdentity.RpcInstanceKey).IsCurrent)
         {
             return;
         }
 
-        bool parentProcess = false;
-        if (args.Length > 2 && int.TryParse(args[2], out int pid))
+        SecurityIdentifier ownerSid;
+        try
         {
-            try
-            {
-                var p = Process.GetProcessById(pid);
-                p.EnableRaisingEvents = true;
-                p.Exited += (_, _) => Environment.Exit(0);
-            }
-            catch { }
+            var owner = Process.GetProcessById(ownerPid);
+            var registered = App.FindInstanceForKey(PlusIdentity.MainInstanceKey);
+            if (registered?.ProcessId != (uint)ownerPid || owner.SessionId != Process.GetCurrentProcess().SessionId ||
+                !string.Equals(owner.MainModule?.FileName, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)) return;
+            ownerSid = RpcStartupSecurity.UserSid(owner);
+            owner.EnableRaisingEvents = true;
+            owner.Exited += (_, _) => Environment.Exit(0);
+            if (owner.HasExited) return;
         }
-        if (!parentProcess)
-        {
-            var instance = App.FindInstanceForKey("Starward.Main");
-            if (instance is null)
-            {
-                return;
-            }
-            var p = Process.GetProcessById((int)instance.ProcessId);
-            p.EnableRaisingEvents = true;
-            p.Exited += (_, _) => Environment.Exit(0);
-        }
-
-        string? authorization = null;
-        if (args.Length > 3)
-        {
-            authorization = args[3];
-        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return; }
+        string authorization = args[3];
+        RpcService.UseAuthorization(authorization);
 
 
-        var builder = WebApplication.CreateBuilder(args);
+        var builder = WebApplication.CreateBuilder(Array.Empty<string>());
 
-        var logFolder = Path.Combine(AppConfig.CacheFolder, "log");
+        var logFolder = PlusIdentity.Paths.Logs;
         Directory.CreateDirectory(logFolder);
-        var logFile = Path.Combine(logFolder, $"Starward_{DateTime.Now:yyMMdd}.log");
-        Log.Logger = new LoggerConfiguration().WriteTo.File(path: logFile, shared: true, outputTemplate: $$"""[{Timestamp:HH:mm:ss.fff}] [{Level:u4}] [Starward RPC ({{Environment.ProcessId}})] {SourceContext} {ExtraContext}{NewLine}{Message}{NewLine}{Exception}{NewLine}""")
+        var logFile = Path.Combine(logFolder, $"StarwardPlus_{DateTime.Now:yyMMdd}.log");
+        Log.Logger = new LoggerConfiguration().WriteTo.File(path: logFile, shared: true, outputTemplate: $$"""[{Timestamp:HH:mm:ss.fff}] [{Level:u4}] [Starward Plus RPC ({{Environment.ProcessId}})] {SourceContext} {ExtraContext}{NewLine}{Message}{NewLine}{Exception}{NewLine}""")
                                               .Enrich.FromLogContext()
                                               .MinimumLevel.Override("Microsoft.AspNetCore", Serilog.Events.LogEventLevel.Warning)
                                               .MinimumLevel.Override("Microsoft.Hosting.Lifetime", Serilog.Events.LogEventLevel.Warning)
                                               .MinimumLevel.Override("ZiggyCreatures.Caching.Fusion", Serilog.Events.LogEventLevel.Error)
                                               .CreateLogger();
-        Log.Information($"Welcome to Starward RPC v{AppConfig.AppVersion}\r\nSystem: {Environment.OSVersion}\r\nCommand Line: {Environment.CommandLine}");
+        Log.Information($"Welcome to Starward Plus RPC v{AppConfig.AppVersion}\r\nSystem: {Environment.OSVersion}");
 
         builder.WebHost.ConfigureKestrel(serverOptions =>
         {
@@ -86,10 +73,7 @@ public static class RpcRunner
             });
         }).UseNamedPipes(options =>
         {
-            var defaultSecurity = new PipeSecurity();
-            var usersGroup = new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null);
-            defaultSecurity.AddAccessRule(new PipeAccessRule(usersGroup, PipeAccessRights.ReadWrite | PipeAccessRights.CreateNewInstance, AccessControlType.Allow));
-            options.PipeSecurity = defaultSecurity;
+            options.PipeSecurity = RpcStartupSecurity.CreatePipeSecurity(ownerSid);
             options.CurrentUserOnly = false;
         });
 
@@ -105,7 +89,7 @@ public static class RpcRunner
             config.ConfigureHttpClient(client =>
             {
                 client.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrHigher;
-                client.DefaultRequestHeaders.Add("User-Agent", $"Starward.RPC/{AppConfig.AppVersion}");
+                client.DefaultRequestHeaders.Add("User-Agent", $"StarwardPlus.RPC/{AppConfig.AppVersion}");
             });
             config.ConfigurePrimaryHttpMessageHandler(GetDefaultSocketsHttpHandler);
         });
@@ -125,19 +109,15 @@ public static class RpcRunner
 
         var app = builder.Build();
 
-        if (!string.IsNullOrWhiteSpace(authorization))
-        {
             app.Use(async (context, next) =>
             {
-                if (context.Request.Headers.Authorization.ToString() != authorization)
+                if (!RpcStartupSecurity.Authorizes(context.Request.Headers.Authorization.ToString(), authorization))
                 {
                     context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                     return;
                 }
                 await next(context);
             });
-        }
-
         app.MapGrpcService<GameInstallController>();
 
         app.Run();

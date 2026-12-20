@@ -16,6 +16,9 @@ public sealed partial class PreDownloadButton : UserControl
     public PreDownloadButton()
     {
         this.InitializeComponent();
+        InitializeDownloadHover();
+        Loaded += (_, _) => SubscribeDownloadLifecycle();
+        Unloaded += (_, _) => { UnsubscribeDownloadLifecycle(); CloseProgressPopup(); };
     }
 
 
@@ -32,7 +35,11 @@ public sealed partial class PreDownloadButton : UserControl
 
     public bool PointerOver { get; set => SetProperty(ref field, value); }
 
-    public string? ProgressPercentText { get; set => SetProperty(ref field, value); }
+    public string? ProgressPercentText
+    {
+        get => IsPredownloadFinished || State == RunnerState.Finish ? "100%" : field;
+        set => SetProperty(ref field, value);
+    }
 
     public string? DownloadBytesText { get; set => SetProperty(ref field, value); }
 
@@ -135,7 +142,7 @@ public sealed partial class PreDownloadButton : UserControl
         UpdateButtonState();
         if (IsPredownloadFinished || State is not RunnerState.Stop)
         {
-            Popup_DownloadProgress.IsOpen = true;
+            OpenProgressPopup();
         }
     }
 
@@ -145,7 +152,7 @@ public sealed partial class PreDownloadButton : UserControl
     {
         PointerOver = false;
         UpdateButtonState();
-        Popup_DownloadProgress.IsOpen = false;
+        CheckDownloadHover();
     }
 
 
@@ -156,23 +163,40 @@ public sealed partial class PreDownloadButton : UserControl
         OnPropertyChanged(nameof(ButtonIcon));
         OnPropertyChanged(nameof(ButtonText));
         OnPropertyChanged(nameof(InstallStateText));
+        OnPropertyChanged(nameof(InstallOperationText));
+        OnPropertyChanged(nameof(InstallStepPhaseText));
+        OnPropertyChanged(nameof(ProgressRingValue));
+        OnPropertyChanged(nameof(ProgressPercentText));
+        OnPropertyChanged(nameof(InstallProgressIsIndeterminate));
+        if (!HasDownloadInfo) CloseProgressPopup();
     }
 
 
 
     public void UpdateGameInstallTaskState(GameInstallProgress task)
     {
+        UpdateTelemetry(task);
+        if (!ShouldUpdateDownloadDisplay(task)) return;
         State = task.State;
         Step = task.Step;
         InstallStateText = GameInstallProgressDisplay.GetOperationPhaseText(task);
 
         bool hasPercent = GameInstallProgressDisplay.TryGetPercent(task, out double percent);
+        _progressValue = hasPercent ? percent : 0;
+        InstallProgressIsIndeterminate = task.State == RunnerState.Running && !hasPercent;
+        OnPropertyChanged(nameof(ProgressRingValue));
         ProgressPercentText = hasPercent ? GameInstallProgressDisplay.ToPercentText(percent) : null;
+        var phase = GameInstallProgressDisplay.GetPhaseText(task.State, task.Step);
+        var stepText = GameInstallProgressDisplay.GetStepText(task);
+        _stepPhase = string.IsNullOrWhiteSpace(stepText) ? phase : $"{stepText} · {phase}";
+        OnPropertyChanged(nameof(InstallStepPhaseText));
 
         DownloadBytesText = null;
         DownloadSpeedText = null;
         RemainTimeText = null;
         ErrorMessage = null;
+        InstallBytesText = null;
+        HardLinkBytesText = null;
 
         if (task.ProgressDisplay.HasFlag(ProgressDisplay.NetworkBytes))
         {
@@ -195,8 +219,31 @@ public sealed partial class PreDownloadButton : UserControl
             ErrorMessage = string.IsNullOrWhiteSpace(task.ErrorMessage) ? Lang.DownloadGamePage_UnknownError : task.ErrorMessage;
         }
 
+        if (task.ProgressDisplay.HasFlag(ProgressDisplay.StorageBytes))
+        {
+            InstallBytesText = GameInstallProgressDisplay.ToBytesText(task.StorageFinishedBytes, task.StorageTotalBytes);
+            InstallBytesLabel = task.Step == RunnerStep.Verifying ? Lang.StartGameButton_Verify : "资源处理";
+        }
+        if (task.HardLinkBytes > 0) HardLinkBytesText = GameInstallProgressDisplay.FormatBytes(task.HardLinkBytes);
+
         UpdateButtonState();
     }
+
+    private double _progressValue;
+    private string _stepPhase = "";
+    public string InstallOperationText => Lang.LauncherPage_PreInstall;
+    public string InstallStepPhaseText => IsPredownloadFinished || State == RunnerState.Finish
+        ? Lang.PreDownloadButton_PreInstallFinished : _stepPhase;
+    public double ProgressRingValue => IsPredownloadFinished || State == RunnerState.Finish ? 100 : _progressValue;
+    public bool InstallProgressIsIndeterminate
+    {
+        get => !IsPredownloadFinished && State != RunnerState.Finish && field;
+        set => SetProperty(ref field, value);
+    }
+    public bool CanShowDownloadDetails => _latestTask is not null;
+    public string? InstallBytesText { get; set => SetProperty(ref field, value); }
+    public string? InstallBytesLabel { get; set => SetProperty(ref field, value); }
+    public string? HardLinkBytesText { get; set => SetProperty(ref field, value); }
 
 
 

@@ -50,6 +50,20 @@
                           TintColor="{ThemeResource ControlOnImageFillColorDefault}"
                           TintOpacity="0.4" />
 
+            <!-- Ordinary download and predownload share the same surface. -->
+            <Style x:Key="DownloadProgressSurfaceStyle" TargetType="Grid">
+                <Setter Property="RequestedTheme" Value="Dark"/>
+                <Setter Property="Padding" Value="16,12,16,12"/>
+                <Setter Property="BorderBrush" Value="#40FFFFFF"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="CornerRadius" Value="14"/>
+                <Setter Property="Background">
+                    <Setter.Value>
+                        <AcrylicBrush TintColor="#28282C" TintOpacity="0.72" TintLuminosityOpacity="0.72" FallbackColor="#FF28282C"/>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <Thickness x:Key="NavigationViewBorderThickness">0</Thickness>
             <StaticResource x:Key="NavigationViewDefaultPaneBackground" ResourceKey="CustomAcrylicBrush" />
             <StaticResource x:Key="ContentDialogTopOverlay" ResourceKey="ControlFillColorTransparentBrush" />

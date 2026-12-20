@@ -1,4 +1,4 @@
-﻿using Starward.GameInstall;
+using Starward.GameInstall;
 using System;
 
 namespace Starward.Features.GameInstall;
@@ -15,6 +15,7 @@ internal static class GameInstallProgressDisplay
         GameInstallOperation.Update => Lang.LauncherPage_UpdateGame,
         GameInstallOperation.Repair => Lang.LauncherPage_RepairGame,
         GameInstallOperation.Predownload => Lang.LauncherPage_PreInstall,
+        GameInstallOperation.PreMerge => Lang.ToolboxSetting_GameInstallExtern,
         _ => "",
     };
 
@@ -166,19 +167,15 @@ internal static class GameInstallProgressDisplay
 
     public static string? ToSpeedText(long bytes)
     {
-        const double KB = 1 << 10;
-        const double MB = 1 << 20;
-        if (bytes <= 0)
-        {
-            return null;
-        }
-        if (bytes >= MB)
-        {
-            return $"{bytes / MB:F2} MB/s";
-        }
-        return $"{bytes / KB:F2} KB/s";
+        return bytes <= 0 ? null : FormatSpeed(bytes);
     }
 
+    internal static string FormatSpeed(long bytes) => AppConfig.GetValue(0, "DownloadSpeedUnit") switch
+    {
+        1 => $"{bytes / 1000d:F1} KB/s",
+        2 => $"{bytes * 8d / 1_000_000:F2} Mbps",
+        _ => $"{bytes / 1_000_000d:F2} MB/s",
+    };
 
     public static string? ToRemainTimeText(long seconds)
     {

@@ -3,6 +3,8 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using Starward.Core;
 using Starward.Core.HoYoPlay;
+using Starward.Helpers;
+using Windows.Foundation;
 using System.Threading;
 
 namespace Starward.Features;
@@ -15,13 +17,15 @@ public abstract partial class PageBase : Page
 
     public GameBiz CurrentGameBiz { get; protected set => SetProperty(ref field, value); }
 
-    private readonly CancellationTokenSource UnloadCancellationTokenSource = new();
+    private CancellationTokenSource UnloadCancellationTokenSource = new();
+    private CancellationToken _unloadCancellationToken;
 
-    protected CancellationToken UnloadCancellationToken => UnloadCancellationTokenSource.Token;
+    protected CancellationToken UnloadCancellationToken => _unloadCancellationToken;
 
 
     public PageBase()
     {
+        _unloadCancellationToken = UnloadCancellationTokenSource.Token;
         Loaded += PageEx_Loaded;
         Unloaded += PageEx_Unloaded;
     }
@@ -30,15 +34,21 @@ public abstract partial class PageBase : Page
 
     private void PageEx_Loaded(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
     {
+        if (_unloadCancellationToken.IsCancellationRequested)
+        {
+            UnloadCancellationTokenSource = new();
+            _unloadCancellationToken = UnloadCancellationTokenSource.Token;
+        }
         OnLoaded();
     }
 
 
     private void PageEx_Unloaded(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
     {
-        Loaded -= PageEx_Loaded;
-        Unloaded -= PageEx_Unloaded;
+        if (_unloadCancellationToken.IsCancellationRequested) return;
+        UnloadCancellationTokenSource.Cancel();
         OnUnloaded();
+        UnloadCancellationTokenSource.Dispose();
     }
 
 
@@ -54,6 +64,13 @@ public abstract partial class PageBase : Page
             CurrentGameBiz = biz;
             CurrentGameId = GameId.FromGameBiz(biz)!;
         }
+        GameTypography.ApplyPage(this, CurrentGameBiz.Value);
+    }
+
+    protected IAsyncOperation<ContentDialogResult> ShowGameDialogAsync(ContentDialog dialog)
+    {
+        if (GameFontPolicy.IsGamePage(GetType().Name)) GameTypography.Apply(dialog, CurrentGameBiz.Value);
+        return dialog.ShowWithMotionAsync();
     }
 
 

@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.Messaging;
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
@@ -11,7 +11,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Timers;
+using System.Threading.Tasks;
 using Vanara.PInvoke;
 using Windows.ApplicationModel.Activation;
 
@@ -23,7 +23,6 @@ public partial class App : Application
 
     private readonly DispatcherQueue _uiDispatcherQueue;
 
-    private readonly Timer _gcTimer = new(TimeSpan.FromSeconds(60));
 
     public static new App Current => (App)Application.Current;
 
@@ -34,8 +33,6 @@ public partial class App : Application
         RequestedTheme = ApplicationTheme.Dark;
         _uiDispatcherQueue = DispatcherQueue.GetForCurrentThread();
         UnhandledException += App_UnhandledException;
-        _gcTimer.Elapsed += (_, _) => GC.Collect();
-        _gcTimer.Start();
     }
 
 
@@ -44,9 +41,9 @@ public partial class App : Application
         string logFile = AppConfig.LogFile;
         if (string.IsNullOrWhiteSpace(logFile))
         {
-            string logFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Starward", "log");
+            string logFolder = PlusIdentity.Paths.Logs;
             Directory.CreateDirectory(logFolder);
-            logFile = Path.Combine(logFolder, $"Starward_{DateTime.Now:yyMMdd}.log");
+            logFile = Path.Combine(logFolder, $"StarwardPlus_{DateTime.Now:yyMMdd}.log");
         }
         var sb = new StringBuilder();
         sb.AppendLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] App Crash:");
@@ -64,7 +61,7 @@ public partial class App : Application
     }
 
 
-    protected override async void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs _)
+    protected override async void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs launchArgs)
     {
         string[] args = Environment.GetCommandLineArgs().Skip(1).ToArray();
 
@@ -81,7 +78,7 @@ public partial class App : Application
             }
         }
 
-        instance = AppInstance.FindOrRegisterForKey("Starward.Main");
+        instance = AppInstance.FindOrRegisterForKey(PlusIdentity.MainInstanceKey);
         if (!instance.IsCurrent)
         {
             await instance.RedirectActivationToAsync(instance.GetActivatedEventArgs());
@@ -89,6 +86,11 @@ public partial class App : Application
         }
         instance = AppInstance.GetCurrent();
         instance.Activated += AppInstance_Activated;
+        if (!args.Contains("--plus-verify") && !args.Contains("--plus-switch-stress"))
+        {
+            Features.RuntimeBudget.Start(args.Contains("--hide"));
+            AppConfig.GetService<Features.PlayTime.PlayTimeRecordService>().StartMonitoring();
+        }
 
         if (Environment.GetCommandLineArgs().Contains("--hide"))
         {
@@ -96,8 +98,20 @@ public partial class App : Application
         }
         else
         {
+            if (args.Contains("--plus-verify")) File.WriteAllText(Path.Combine(PlusIdentity.Paths.Cache, "plus-startup-progress.txt"), "Before MainWindow constructor");
             m_MainWindow = new MainWindow();
+            if (args.Contains("--plus-verify")) File.WriteAllText(Path.Combine(PlusIdentity.Paths.Cache, "plus-startup-progress.txt"), "Before Activate");
             m_MainWindow.Activate();
+            _ = Task.Run(DatabaseService.TrimExpiredCache);
+            if (!args.Contains("--plus-verify") && !args.Contains("--plus-switch-stress"))
+                _ = Features.Setting.StorageCare.AfterLaunchAsync(m_MainWindow);
+            if (args.Contains("--plus-verify")) File.WriteAllText(Path.Combine(PlusIdentity.Paths.Cache, "plus-startup-progress.txt"), "After Activate");
+            if (args.Contains("--plus-verify"))
+            {
+                await Features.PlusVerification.RunAsync(m_MainWindow);
+            }
+            if (args.Contains("--plus-switch-stress"))
+                await Features.SwitchStressVerification.RunAsync();
         }
     }
 
@@ -138,7 +152,7 @@ public partial class App : Application
                 if (args.Length > 1)
                 {
                     string? url = args[1];
-                    if (url?.StartsWith("starward-hyp-login://") ?? false)
+                    if (url?.StartsWith(PlusIdentity.LoginProtocol + "://") ?? false)
                     {
                         WeakReferenceMessenger.Default.Send(new HypThirdPartyLoginMessage(url));
                     }
@@ -164,23 +178,27 @@ public partial class App : Application
 
 
 
+    private bool _exiting;
+
     public async void Exit(bool quickExit = false)
     {
-        m_MainWindow?.Close();
-        m_SystemTrayWindow?.Close();
-        GamepadController.RestoreGamepadGuideButtonForGameBar();
+        if (_exiting) return;
+        _exiting = true;
+        Features.GameRecord.DailyNote.ReminderCenter.Stop();
+        await AppConfig.GetService<Features.PlayTime.PlayTimeRecordService>().StopMonitoringAsync();
+        // Plus never changes the system Game Bar associations.
         if (!quickExit)
         {
             try
             {
-                var timer = new Timer(30_000);
-                timer.Elapsed += (_, _) => Environment.Exit(0);
-                timer.Start();
-                AppInstance.GetCurrent().UnregisterKey();
-                DatabaseService.AutoBackupToAppDataLocal();
+                m_MainWindow?.Hide();
+                await Task.Run(DatabaseService.AutoBackupToAppDataLocal);
             }
             catch { }
         }
+        AppInstance.GetCurrent().UnregisterKey();
+        m_MainWindow?.Close();
+        m_SystemTrayWindow?.Close();
         Application.Current.Exit();
     }
 

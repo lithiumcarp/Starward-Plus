@@ -46,7 +46,7 @@
             <TextBlock HorizontalAlignment="Center"
                        FontSize="16"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                       Text="{x:Bind lang:Lang.HoyolabToolboxPage_NoData}" />
+                       Text="{x:Bind lang:Lang.HoyolabToolboxPage_NoData, Mode=OneTime}" />
         </StackPanel>
 
         <StackPanel Margin="0,24,0,0"
@@ -62,7 +62,7 @@
                             Orientation="Horizontal"
                             Spacing="8">
                     <FontIcon FontSize="16" Glyph="&#xE72C;" />
-                    <TextBlock Text="{x:Bind lang:Lang.Common_Refresh}" />
+                    <TextBlock Text="{x:Bind lang:Lang.Common_Refresh, Mode=OneTime}" />
                 </StackPanel>
             </Button>
             <Button Height="36"
@@ -76,7 +76,7 @@
                             Orientation="Horizontal"
                             Spacing="8">
                     <FontIcon FontSize="16" Glyph="&#xE9D9;" />
-                    <TextBlock Text="{x:Bind lang:Lang.Common_Summary}" />
+                    <TextBlock Text="{x:Bind lang:Lang.Common_Summary, Mode=OneTime}" />
                 </StackPanel>
             </Button>
         </StackPanel>
@@ -138,7 +138,7 @@
                     <TextBlock Grid.Column="0"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center">
-                        <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.SimulatedUniversePage_AbilityTreeBuffsActivated}" />
+                        <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.SimulatedUniversePage_AbilityTreeBuffsActivated, Mode=OneTime}" />
                         <Run Text="" />
                         <Run Text="{x:Bind BasicInfo.UnlockedSkillPoints}" />
                     </TextBlock>
@@ -146,7 +146,7 @@
                     <TextBlock Grid.Column="1"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center">
-                        <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.SimulatedUniversePage_UnlockedCurios}" />
+                        <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.SimulatedUniversePage_UnlockedCurios, Mode=OneTime}" />
                         <Run Text="" />
                         <Run Text="{x:Bind BasicInfo.UnlockedMiracleNum}" />
                     </TextBlock>
@@ -154,7 +154,7 @@
                     <TextBlock Grid.Column="2"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center">
-                        <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.SimulatedUniversePage_UnlockedBlessings}" />
+                        <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.SimulatedUniversePage_UnlockedBlessings, Mode=OneTime}" />
                         <Run Text="" />
                         <Run Text="{x:Bind BasicInfo.UnlockedBuffNum}" />
                     </TextBlock>
@@ -171,7 +171,7 @@
                     <TextBlock Margin="12,0,0,0"
                                HorizontalAlignment="Left"
                                VerticalAlignment="Center">
-                        <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.SimulatedUniversePage_NumberOfClears}" />
+                        <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.SimulatedUniversePage_NumberOfClears, Mode=OneTime}" />
                         <Run Text="" />
                         <Run Text="{x:Bind CurrentRecord.Basic.FinishCount}" />
                     </TextBlock>
@@ -181,7 +181,7 @@
                                HorizontalAlignment="Right"
                                VerticalAlignment="Center"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}">
-                        <Run Text="{x:Bind lang:Lang.ForgottenHallPage_Period}" />
+                        <Run Text="{x:Bind lang:Lang.ForgottenHallPage_Period, Mode=OneTime}" />
                         <Run Text="" />
                         <Run Text="{x:Bind CurrentRecord.Basic.ScheduleBegin.ToString('yyyy/MM/dd', x:Null)}" />
                         <Run Text=" - " />
@@ -237,7 +237,7 @@
                                                     <TextBlock HorizontalAlignment="Center"
                                                                FontSize="12"
                                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                               Text="{x:Bind lang:Lang.SimulatedUniversePage_HighestScore}" />
+                                                               Text="{x:Bind lang:Lang.SimulatedUniversePage_HighestScore, Mode=OneTime}" />
                                                     <TextBlock HorizontalAlignment="Center"
                                                                FontSize="16"
                                                                Text="{x:Bind Score}" />
@@ -248,14 +248,14 @@
                                                        VerticalAlignment="Center"
                                                        FontSize="12"
                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}">
-                                                <Run Text="{x:Bind lang:Lang.SimulatedUniversePage_ChallengedOn}" />
+                                                <Run Text="{x:Bind lang:Lang.SimulatedUniversePage_ChallengedOn, Mode=OneTime}" />
                                                 <Run Text="" />
                                                 <Run Text="{x:Bind FinishTime.ToString('yyyy-MM-dd HH:mm:ss', x:Null)}" />
                                             </TextBlock>
                                             <MenuFlyoutSeparator />
 
                                             <!--  通关角色  -->
-                                            <TextBlock Text="{x:Bind lang:Lang.SimulatedUniversePage_CharactersUsed}" />
+                                            <TextBlock Text="{x:Bind lang:Lang.SimulatedUniversePage_CharactersUsed, Mode=OneTime}" />
                                             <ItemsRepeater ItemsSource="{x:Bind FinalLineup}">
                                                 <ItemsRepeater.Layout>
                                                     <StackLayout Orientation="Horizontal" Spacing="20" />
@@ -322,7 +322,7 @@
                                         <StackPanel HorizontalAlignment="Stretch">
                                             <!--  缓存的角色  -->
                                             <TextBlock HorizontalAlignment="Left"
-                                                       Text="{x:Bind lang:Lang.SimulatedUniversePage_CachedCharacters}"
+                                                       Text="{x:Bind lang:Lang.SimulatedUniversePage_CachedCharacters, Mode=OneTime}"
                                                        Visibility="{x:Bind CachedAvatars, Converter={StaticResource CollectionToVisibilityConverter}}" />
                                             <ItemsControl Margin="0,8,0,0"
                                                           ItemsSource="{x:Bind CachedAvatars}"
@@ -345,7 +345,7 @@
                                             <!--  获得祝福  -->
                                             <TextBlock Margin="0,12,0,0"
                                                        HorizontalAlignment="Left"
-                                                       Text="{x:Bind lang:Lang.SimulatedUniversePage_BlessingsObtained}" />
+                                                       Text="{x:Bind lang:Lang.SimulatedUniversePage_BlessingsObtained, Mode=OneTime}" />
                                             <ItemsControl Margin="0,8,0,0" ItemsSource="{x:Bind Buffs}">
                                                 <ItemsControl.ItemsPanel>
                                                     <ItemsPanelTemplate>
@@ -404,7 +404,7 @@
                                             <!--  获得奇物  -->
                                             <TextBlock Margin="0,12,0,0"
                                                        HorizontalAlignment="Left"
-                                                       Text="{x:Bind lang:Lang.SimulatedUniversePage_CuriosObtained}" />
+                                                       Text="{x:Bind lang:Lang.SimulatedUniversePage_CuriosObtained, Mode=OneTime}" />
                                             <ItemsRepeater Margin="0,8,0,0" ItemsSource="{x:Bind Miracles}">
                                                 <ItemsRepeater.Layout>
                                                     <UniformGridLayout MinColumnSpacing="8" MinRowSpacing="8" />

@@ -13,10 +13,6 @@
              IsHitTestVisible="False"
              Opacity="0"
              mc:Ignorable="d">
-    <UserControl.OpacityTransition>
-        <ScalarTransition />
-    </UserControl.OpacityTransition>
-
     <Grid x:Name="Grid_BannerAndPost"
           Width="380"
           Height="304"
@@ -43,6 +39,7 @@
                 <FlipView.ItemTemplate>
                     <DataTemplate x:DataType="sch:GameBanner">
                         <sc:CachedImage Name="Image_Banner"
+                                        DecodeWidth="760"
                                         HorizontalAlignment="Center"
                                         VerticalAlignment="Center"
                                         sh:PointerCursor.CursorShape="Hand"
@@ -80,7 +77,7 @@
                 <Pivot.HeaderTemplate>
                     <DataTemplate x:DataType="local:GamePostGroup">
                         <TextBlock FontSize="16"
-                                   FontWeight="Bold"
+                                   FontWeight="SemiBold"
                                    Text="{x:Bind Header}" />
                     </DataTemplate>
                 </Pivot.HeaderTemplate>
@@ -89,7 +86,7 @@
                             Margin="0,0,8,0"
                             Command="{x:Bind OpenGameNoticeWindowCommand}"
                             Style="{ThemeResource DateTimePickerFlyoutButtonStyle}"
-                            ToolTipService.ToolTip="{x:Bind lang:Lang.MainPage_GameNotices}"
+                            ToolTipService.ToolTip="{x:Bind lang:Lang.MainPage_GameNotices, Mode=OneTime}"
                             Visibility="Collapsed">
                         <Grid>
                             <FontIcon FontSize="18"
@@ -122,7 +119,10 @@
                                                     <ColumnDefinition />
                                                     <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock VerticalAlignment="Center" TextTrimming="WordEllipsis">
+                                                <TextBlock VerticalAlignment="Center" FontSize="14"
+                                                           LineHeight="22" TextLineBounds="Full" MaxLines="1"
+                                                           AutomationProperties.Name="{x:Bind Title}"
+                                                           ToolTipService.ToolTip="{x:Bind Title}" TextTrimming="CharacterEllipsis">
                                                     <Hyperlink Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                                                                NavigateUri="{x:Bind Link}"
                                                                UnderlineStyle="None">
@@ -130,6 +130,8 @@
                                                     </Hyperlink>
                                                 </TextBlock>
                                                 <TextBlock Grid.Column="1"
+                                                           FontSize="12" Margin="0,2,0,0"
+                                                           TextLineBounds="Full"
                                                            VerticalAlignment="Center"
                                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                            Text="{x:Bind Date}" />
@@ -143,6 +145,21 @@
                 </Pivot.ItemTemplate>
             </Pivot>
         </Border>
+
+        <Grid Grid.RowSpan="2" Visibility="{x:Bind IsContentLoading}" IsHitTestVisible="False"
+              AutomationProperties.Name="{x:Bind LoadingAccessibilityText}">
+            <StackPanel Margin="16" Spacing="12" VerticalAlignment="Center">
+                <Rectangle Height="108" RadiusX="6" RadiusY="6" Fill="{ThemeResource ControlFillColorDefaultBrush}" />
+                <Rectangle Width="210" Height="12" HorizontalAlignment="Left" RadiusX="4" RadiusY="4" Fill="{ThemeResource ControlFillColorSecondaryBrush}" />
+                <Rectangle Height="12" RadiusX="4" RadiusY="4" Fill="{ThemeResource ControlFillColorSecondaryBrush}" />
+                <ProgressRing Width="24" Height="24" IsActive="{x:Bind AnimateLoading}" Visibility="{x:Bind AnimateLoading}" />
+            </StackPanel>
+        </Grid>
+        <StackPanel Grid.RowSpan="2" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Spacing="12" Visibility="{x:Bind ShowLoadFailure}">
+            <TextBlock Text="{x:Bind LoadStatusText}" FontSize="14" HorizontalAlignment="Center" />
+            <Button Content="{x:Bind lang:Lang.DownloadGamePage_Retry, Mode=OneTime}" Command="{x:Bind RetryContentCommand}" HorizontalAlignment="Center" />
+        </StackPanel>
 
     </Grid>
 

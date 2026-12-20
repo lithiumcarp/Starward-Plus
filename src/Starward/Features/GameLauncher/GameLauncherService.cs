@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.Messaging;
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using Starward.Core;
 using Starward.Core.HoYoPlay;
@@ -19,6 +19,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Vanara.PInvoke;
 
 namespace Starward.Features.GameLauncher;
 
@@ -346,7 +347,7 @@ internal partial class GameLauncherService
     /// <returns></returns>
     public async Task<string> GetGameExeNameAsync(GameId gameId, CancellationToken cancellation)
     {
-        string? name = GetGameExeName(gameId.GameBiz);
+        string? name = GetGameExeName(gameId);
         if (string.IsNullOrWhiteSpace(name))
         {
             var config = await _hoYoPlayService.GetGameConfigAsync(gameId, cancellation);
@@ -361,19 +362,17 @@ internal partial class GameLauncherService
     /// </summary>
     /// <param name="gameId"></param>
     /// <returns></returns>
-    public static string? GetGameExeName(GameBiz gameBiz)
+    public static string? GetGameExeName(GameId gameId)
     {
-        string? name = gameBiz.Value switch
+        string? name = gameId.Id switch
         {
-            GameBiz.hk4e_cn or GameBiz.hk4e_bilibili => "YuanShen.exe",
-            GameBiz.hk4e_global => "GenshinImpact.exe",
-            _ => gameBiz.Game switch
-            {
-                GameBiz.hkrpg => "StarRail.exe",
-                GameBiz.bh3 => "BH3.exe",
-                GameBiz.nap => "ZenlessZoneZero.exe",
-                _ => null,
-            },
+            GameId.bh3_cn or GameId.bh3_glb or GameId.bh3_os or GameId.bh3_kr or GameId.bh3_asia or GameId.bh3_jp => "BH3.exe",
+            GameId.hk4e_cn or GameId.hk4e_bili => "YuanShen.exe",
+            GameId.hk4e_global => "GenshinImpact.exe",
+            GameId.hkrpg_cn or GameId.hkrpg_global or GameId.hkrpg_bili => "StarRail.exe",
+            GameId.nap_cn or GameId.nap_global or GameId.nap_bili => "ZenlessZoneZero.exe",
+            GameId.hyg_cn or GameId.hyg_global => "PetitPlanet.exe",
+            _ => null,
         };
         return name;
     }
@@ -404,9 +403,15 @@ internal partial class GameLauncherService
     /// <returns></returns>
     public async Task<Process?> GetGameProcessAsync(GameId gameId, CancellationToken cancellation)
     {
-        int currentSessionId = Process.GetCurrentProcess().SessionId;
-        var name = (await GetGameExeNameAsync(gameId, cancellation)).Replace(".exe", "");
-        return Process.GetProcessesByName(name).Where(x => x.SessionId == currentSessionId && !IsProcessPending(x)).FirstOrDefault();
+        string? directory = GetGameInstallPath(gameId);
+        if (directory is null) return null;
+        string executable = Starward.Setup.Core.GamePathBoundary.Resolve(directory, await GetGameExeNameAsync(gameId, cancellation));
+        foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(executable)))
+        {
+            if (GameProcessIdentity.Matches(process, executable) && !IsProcessPending(process)) return process;
+            process.Dispose();
+        }
+        return null;
     }
 
 
@@ -518,7 +523,7 @@ internal partial class GameLauncherService
             {
                 if (thirdPartyTool || AppConfig.StartGameWithCMD)
                 {
-                    return await _playTimeRecorderService.StartProcessToLogAsync(gameId);
+                    return await _playTimeRecorderService.StartProcessToLogAsync(gameId, cancellation);
                 }
                 else
                 {
@@ -544,10 +549,10 @@ internal partial class GameLauncherService
         }
         try
         {
-            var gameConfig = await _hoYoPlayService.GetGameConfigAsync(gameId, cancellation);
+            var gameConfig = await _hoYoPlayService.GetGameConfigAsync(gameId, cancellation, softTimeoutOverrite: TimeSpan.FromSeconds(2));
             if (gameConfig?.EnableDxSwitch is true)
             {
-                var dxConfig = await _hoYoPlayService.GetDXConfigAsync(gameId, GPUInfoHelper.GetGPUInfos(), cancellation);
+                var dxConfig = await _hoYoPlayService.GetDXConfigAsync(gameId, GPUInfoHelper.GetGPUInfos(), cancellation, softTimeoutOverrite: TimeSpan.FromSeconds(2));
                 if (dxConfig?.EnableDXSwitch is true)
                 {
                     sb.Append(' ');
@@ -592,6 +597,10 @@ internal partial class GameLauncherService
                     else
                     {
                         sb.Append(" login_storage_type=local");
+                    }
+                    if (gameId.GameBiz.IsGlobalServer())
+                    {
+                        sb.Append(" login_third_party=email");
                     }
                 }
             }
@@ -664,6 +673,58 @@ internal partial class GameLauncherService
 
 
     #endregion
+
+
+
+    #region Free Planet Clip Cursor
+
+
+    private static SemaphoreSlim _planetClipCursorSemaphoreSlim = new(1, 1);
+
+
+    public static bool AutoFreePlanetClipCursor { get; set; } = AppConfig.FreePlanetClipCursor;
+
+
+    public static async void FreePlanetClipCursor()
+    {
+        if (!_planetClipCursorSemaphoreSlim.Wait(0))
+        {
+            return;
+        }
+        try
+        {
+            var ps = Process.GetProcessesByName("PetitPlanet");
+            if (ps.Length is 0)
+            {
+                return;
+            }
+            var p = ps[0];
+            while (AutoFreePlanetClipCursor && !p.HasExited)
+            {
+                if (User32.GetForegroundWindow() == p.MainWindowHandle && User32.GetClipCursor(out var rect))
+                {
+                    if (rect.Width > 0 && rect.Height > 0)
+                    {
+                        User32.ClipCursor(null);
+                    }
+                }
+                await Task.Delay(100).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex.Message);
+        }
+        finally
+        {
+            _planetClipCursorSemaphoreSlim.Release();
+        }
+    }
+
+
+
+    #endregion
+
 
 
 }

@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using Microsoft.Graphics.Display;
@@ -383,7 +383,7 @@ public sealed partial class GameSettingPage : PageBase
         try
         {
             WeakReferenceMessenger.Default.Send(new MainWindowDragRectAdaptToGameIconMessage(true));
-            await new GenshinHDRLuminanceSettingDialog { XamlRoot = this.XamlRoot, CurrentGameBiz = this.CurrentGameBiz }.ShowAsync();
+            await new GenshinHDRLuminanceSettingDialog { XamlRoot = this.XamlRoot, CurrentGameBiz = this.CurrentGameBiz }.ShowWithMotionAsync(CurrentGameBiz);
         }
         catch (Exception ex)
         {

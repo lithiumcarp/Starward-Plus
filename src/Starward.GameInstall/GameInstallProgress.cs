@@ -13,6 +13,8 @@ public class GameInstallProgress
 
     public GameInstallOperation Operation { get; set; }
 
+    public GameInstallMergeMode MergeMode { get; set; }
+
     public AudioLanguage AudioLanguage { get; set; }
 
     public string CategoryScenario { get; set; }
@@ -75,6 +77,7 @@ public class GameInstallProgress
     /// 预计剩余时间，仅用于预计下载剩余时间，单位是秒
     /// </summary>
     public long RemainTimeSeconds { get; set; }
+    public int WorkerProcessId { get; set; }
 
 
 
@@ -83,9 +86,11 @@ public class GameInstallProgress
         return new GameInstallProgress
         {
             LauncherConfig = ctx.LauncherConfig,
+            WorkerProcessId = Environment.ProcessId,
             GameId = ctx.GameId,
             InstallPath = ctx.InstallPath,
             Operation = ctx.Operation,
+            MergeMode = ctx.MergeMode,
             AudioLanguage = ctx.AudioLanguage,
             Timestamp = ctx.Timestamp,
             CurrentStep = ctx.CurrentStep,
@@ -117,6 +122,7 @@ public class GameInstallProgress
             GameId = new GameId { Id = dto.GameId.GameId, GameBiz = dto.GameId.GameBiz },
             InstallPath = dto.InstallPath,
             Operation = (GameInstallOperation)dto.Operation,
+            MergeMode = (GameInstallMergeMode)dto.MergeMode,
             AudioLanguage = (AudioLanguage)dto.AudioLanguage,
             CategoryScenario = dto.CategoryScenario,
             Timestamp = dto.Timestamp,
@@ -134,6 +140,7 @@ public class GameInstallProgress
             HardLinkBytes = dto.HardLinkBytes,
             NetworkDownloadSpeed = dto.NetworkDownloadSpeed,
             RemainTimeSeconds = dto.RemainTimeSeconds,
+            WorkerProcessId = dto.WorkerProcessId,
         };
     }
 
@@ -171,6 +178,8 @@ public class GameInstallProgress
             HardLinkBytes = HardLinkBytes,
             NetworkDownloadSpeed = NetworkDownloadSpeed,
             RemainTimeSeconds = RemainTimeSeconds,
+            WorkerProcessId = WorkerProcessId,
+            MergeMode = (int)MergeMode,
         };
     }
 

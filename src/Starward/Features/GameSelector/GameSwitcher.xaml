@@ -26,6 +26,8 @@
         <!--  游戏图标  -->
         <ListView Grid.Column="1"
                   AllowDrop="True"
+                  IsItemClickEnabled="True"
+                  ItemClick="GameIcons_ItemClick"
                   CanReorderItems="{x:Bind s:AppConfig.IsAdmin, Converter={StaticResource BoolReversedConverter}}"
                   ItemsSource="{x:Bind PinnedGameIcons}"
                   ScrollViewer.HorizontalScrollBarVisibility="Hidden"
@@ -42,6 +44,7 @@
                     <Setter Property="Padding" Value="5,6,5,6" />
                     <Setter Property="MinWidth" Value="0" />
                     <Setter Property="MinHeight" Value="0" />
+                    <Setter Property="AutomationProperties.Name" Value="{Binding GameName}" />
                 </Style>
             </ListView.ItemContainerStyle>
             <ListView.ItemTemplate>
@@ -51,12 +54,10 @@
                           Height="40"
                           sh:PointerCursor.CursorShape="Hand"
                           CornerRadius="8"
-                          IsTapEnabled="True"
                           PointerEntered="Grid_GameIcon_PointerEntered"
                           PointerExited="Grid_GameIcon_PointerExited"
                           Shadow="{ThemeResource ThemeShadow}"
                           Tag="{x:Bind GameId}"
-                          Tapped="Grid_GameIcon_Tapped"
                           Translation="0,0,8">
                         <sc:CachedImage Width="40"
                                         Height="40"

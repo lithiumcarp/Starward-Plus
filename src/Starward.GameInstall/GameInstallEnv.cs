@@ -1,4 +1,4 @@
-﻿namespace Starward.GameInstall;
+namespace Starward.GameInstall;
 
 public static class GameInstallEnv
 {
@@ -8,7 +8,7 @@ public static class GameInstallEnv
 
     static GameInstallEnv()
     {
-        CacheFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Starward");
+        CacheFolder = Path.Combine(AppContext.BaseDirectory, "Cache");
     }
 
 }

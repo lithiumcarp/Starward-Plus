@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Starward.Features.ViewHost;
 using Starward.GameInstall;
+using Starward.Helpers;
 using System;
 using System.Globalization;
 using Windows.System;
@@ -28,12 +29,56 @@ public sealed partial class GeneralSetting : PageBase
 
     protected override void OnLoaded()
     {
+        _languageInitialized = false;
+        Budget.SelectedIndex = RuntimeBudget.Mode;
+        ComboBox_Motion.SelectedIndex = (int)MotionPreferences.Mode;
         InitializeLanguageSelector();
         InitializeCloseWindowOption();
+        DescribeModes();
     }
 
 
 
+
+    private void DescribeModes()
+    {
+        BudgetHint.Text = RuntimeBudget.Mode switch
+        {
+            1 => "游戏运行时切走 Plus，暂停壁纸和轮播，降低进度显示刷新频率。",
+            2 => "每次切到其他窗口都暂停壁纸和轮播，降低进度显示刷新频率。",
+            _ => "切换到其他窗口时保持正常刷新，适合双屏查看启动器。"
+        };
+        MotionHint.Text = MotionPreferences.Mode switch
+        {
+            MotionMode.Off => "立即显示页面和弹窗，动态壁纸停在静态画面。",
+            MotionMode.Light => "缩短过渡、减少位移，动态壁纸停在静态画面。",
+            _ => "使用完整的渐显、位移和背景景深，允许动态壁纸播放。"
+        };
+    }
+
+    private void BudgetChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (Budget.SelectedIndex < 0 || Budget.SelectedIndex == RuntimeBudget.Mode) return;
+        try
+        {
+            AppConfig.SetValue(Budget.SelectedIndex,"RuntimeBudgetMode");
+            RuntimeBudget.Apply();
+            DescribeModes();
+            if (RuntimeBudget.Mode != Budget.SelectedIndex) throw new InvalidOperationException("资源模式未保存");
+        }
+        catch (Exception ex) { Budget.SelectedIndex = RuntimeBudget.Mode; InAppToast.MainWindow?.Error(ex); }
+    }
+
+    private void ComboBox_Motion_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ComboBox_Motion.SelectedIndex < 0) return;
+        try { MotionPreferences.Mode = (MotionMode)ComboBox_Motion.SelectedIndex; DescribeModes(); }
+        catch (Exception ex)
+        {
+            ComboBox_Motion.SelectedIndex = (int)MotionPreferences.Mode;
+            InAppToast.MainWindow?.Error(ex);
+        }
+    }
 
     #region 语言
 

@@ -1,4 +1,4 @@
-﻿using Microsoft.Win32;
+using Microsoft.Win32;
 using Starward.Features.Database;
 using Starward.GameInstall;
 using Starward.Helpers;
@@ -33,7 +33,17 @@ public static partial class AppConfig
 
     public static string? Language { get; set; }
 
-    public static string? UserDataFolder { get; set; }
+    public static string? UserDataFolder
+    {
+        get;
+        set
+        {
+            if (value is not null && !Path.GetFullPath(value).TrimEnd(Path.DirectorySeparatorChar).Equals(
+                PlusIdentity.Paths.UserData.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Starward Plus stores data only in its own UserData directory.");
+            field = value;
+        }
+    }
 
     public static bool IsAdmin { get; private set; }
 
@@ -49,83 +59,24 @@ public static partial class AppConfig
             AppVersion = typeof(AppConfig).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
             IsAppInRemovableStorage = DriveHelper.IsDeviceRemovableOrOnUSB(AppContext.BaseDirectory);
 
-            string? parentFolder = new DirectoryInfo(AppContext.BaseDirectory).Parent?.FullName;
-            string portableExe = Path.Join(parentFolder, "Starward.exe");
-            string portableVersion = Path.Join(parentFolder, "version.ini");
-
-            if (Directory.Exists(parentFolder) && (File.Exists(portableExe) || File.Exists(portableVersion)))
-            {
-                InstallType = InstallType.Portable;
-                StarwardPortableLauncherExecutePath = portableExe;
-                if (!HaveWritePermission(parentFolder))
-                {
-                    ShowNoPermissionMessageBox(parentFolder);
-                    Environment.Exit(0);
-                }
-            }
-
-            if (IsAppInRemovableStorage && IsPortable)
-            {
-                CacheFolder = Path.Combine(parentFolder!, ".cache");
-                ConfigPath = Path.Combine(parentFolder!, "config.ini");
-            }
-            else if (IsAppInRemovableStorage)
-            {
-                CacheFolder = Path.Combine(Path.GetPathRoot(AppContext.BaseDirectory)!, ".StarwardCache");
-                ConfigPath = Path.Combine(CacheFolder, "config.ini");
-            }
-            else if (IsPortable)
-            {
-                CacheFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Starward");
-                ConfigPath = Path.Combine(parentFolder!, "config.ini");
-            }
-            else
-            {
-                CacheFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Starward");
-            }
+            var paths = PlusIdentity.Paths;
+            paths.EnsureWritable();
+            InstallType = InstallType.Portable;
+            StarwardPortableLauncherExecutePath = null;
+            CacheFolder = paths.Cache;
+            ConfigPath = paths.Configuration;
+            UserDataFolder = paths.UserData;
             GameInstallEnv.CacheFolder = CacheFolder;
-
-            string? userDataFolder = null;
-            if (string.IsNullOrWhiteSpace(ConfigPath))
-            {
-#if DEBUG
-                using RegistryKey key = Registry.CurrentUser.CreateSubKey(@"Software\Starward.Debug");
-#else
-                using RegistryKey key = Registry.CurrentUser.CreateSubKey(@"Software\Starward");
-#endif
-                userDataFolder = (key.GetValue("UserDataFolder") as string)?.Trim();
-            }
-            else if (File.Exists(ConfigPath))
-            {
-                string text = File.ReadAllText(ConfigPath);
-                userDataFolder = Regex.Match(text, @"UserDataFolder=(.+)").Groups[1].Value.Trim();
-                if (!string.IsNullOrWhiteSpace(userDataFolder) && !Path.IsPathFullyQualified(userDataFolder))
-                {
-                    userDataFolder = Path.GetFullPath(userDataFolder, Path.GetDirectoryName(ConfigPath)!);
-                }
-            }
-
-            if (Directory.Exists(userDataFolder))
-            {
-                if (HaveWritePermission(userDataFolder))
-                {
-                    UserDataFolder = userDataFolder;
-                    DatabaseService.SetDatabase(userDataFolder);
-                    GameFileDatabase.SetDatabase(userDataFolder);
-                    LoadConfiguration();
-                }
-                else
-                {
-                    ShowNoPermissionMessageBox(userDataFolder);
-                    Environment.Exit(0);
-                }
-            }
+            Environment.SetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER", paths.WebView2, EnvironmentVariableTarget.Process);
+            DatabaseService.SetDatabase(UserDataFolder);
+            GameFileDatabase.SetDatabase(UserDataFolder);
+            LoadConfiguration();
         }
         catch (Exception ex)
         {
-            User32.MessageBox(HWND.NULL, $"{Lang.AppConfig_AnUnknownIssueOccurredDuringInitialization}\n{ex.Message}", "Starward", User32.MB_FLAGS.MB_OK);
+            User32.MessageBox(HWND.NULL, $"{Lang.AppConfig_AnUnknownIssueOccurredDuringInitialization}\n{ex.Message}", PlusIdentity.ProductName, User32.MB_FLAGS.MB_OK);
             ClipboardHelper.SetText(ex.ToString());
-            Environment.Exit(0);
+            Environment.Exit(1);
         }
     }
 
@@ -148,7 +99,7 @@ public static partial class AppConfig
 
     private static void ShowNoPermissionMessageBox(string folder)
     {
-        User32.MessageBox(HWND.NULL, $"{Lang.NoPermissionWindow_NoPermissionToFolderRestartOrClose}\n{folder}", "Starward", User32.MB_FLAGS.MB_OK);
+        User32.MessageBox(HWND.NULL, $"{Lang.NoPermissionWindow_NoPermissionToFolderRestartOrClose}\n{folder}", PlusIdentity.ProductName, User32.MB_FLAGS.MB_OK);
     }
 
 
@@ -180,7 +131,7 @@ public static partial class AppConfig
         {
             Directory.CreateDirectory(CacheFolder);
             FileCache.Initialize(Path.Combine(CacheFolder, "cache"));
-            var webviewFolder = Path.Combine(CacheFolder, "webview");
+            var webviewFolder = PlusIdentity.Paths.WebView2;
             Environment.SetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER", webviewFolder, EnvironmentVariableTarget.Process);
 
             using WindowsIdentity identity = WindowsIdentity.GetCurrent();
@@ -214,9 +165,9 @@ public static partial class AppConfig
     private static void LoadConfigurationFromRegistry()
     {
 #if DEBUG
-        using var key = Registry.CurrentUser.CreateSubKey(@"Software\Starward.Debug");
+        using var key = Registry.CurrentUser.CreateSubKey(PlusIdentity.RegistryPath);
 #else
-        using var key = Registry.CurrentUser.CreateSubKey(@"Software\Starward");
+        using var key = Registry.CurrentUser.CreateSubKey(PlusIdentity.RegistryPath);
 #endif
         string? lang = (key.GetValue("Language") as string)?.Trim();
         SetLanguage(lang);
@@ -241,9 +192,9 @@ public static partial class AppConfig
         try
         {
 #if DEBUG
-            using var key = Registry.CurrentUser.CreateSubKey(@"Software\Starward.Debug");
+            using var key = Registry.CurrentUser.CreateSubKey(PlusIdentity.RegistryPath);
 #else
-            using var key = Registry.CurrentUser.CreateSubKey(@"Software\Starward");
+            using var key = Registry.CurrentUser.CreateSubKey(PlusIdentity.RegistryPath);
 #endif
             if (!string.IsNullOrWhiteSpace(Language))
             {
@@ -294,7 +245,7 @@ public static partial class AppConfig
                 sb.AppendLine($"UserDataFolder=");
             }
             Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
-            File.WriteAllText(ConfigPath, sb.ToString());
+            AtomicPreferenceFile.Write(ConfigPath, sb.ToString());
         }
         catch { }
     }

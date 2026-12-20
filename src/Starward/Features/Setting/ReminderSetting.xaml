@@ -1,0 +1,112 @@
+<sf:PageBase xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sf="using:Starward.Features"
+    xmlns:lang="using:Starward.Language"
+    xmlns:sfv="using:Starward.Features.ViewHost"
+    x:Class="Starward.Features.Setting.ReminderSetting">
+    <Page.Resources>
+        <Style x:Key="Panel" TargetType="Grid">
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}"/>
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="ColumnSpacing" Value="16"/>
+            <Setter Property="Padding" Value="18,14"/>
+        </Style>
+        <Style x:Key="Caption" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="Group" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="2,10,0,2"/>
+        </Style>
+    </Page.Resources>
+    <Grid RowSpacing="12">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Grid Margin="0,0,24,0">
+            <TextBlock FontSize="24" FontWeight="SemiBold" Text="便笺提醒" VerticalAlignment="Center"/>
+            <ComboBox x:Name="Game" Width="218" HorizontalAlignment="Right" CornerRadius="8" AutomationProperties.Name="设置提醒的游戏">
+                <ComboBoxItem Content="原神"/>
+                <ComboBoxItem Content="崩坏：星穹铁道"/>
+                <ComboBoxItem Content="绝区零"/>
+                <ComboBoxItem Content="崩坏3"/>
+            </ComboBox>
+        </Grid>
+        <ScrollViewer x:Name="Scroll" Grid.Row="1" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="Options" Padding="0,0,24,24" Spacing="8">
+            <Grid Style="{StaticResource Panel}" >
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <FontIcon FontSize="18" Glyph="&#xEA8F;" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                    <TextBlock x:Name="Heading" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="EnabledHint" Style="{StaticResource Caption}"/>
+                </StackPanel>
+                <ToggleSwitch x:Name="EnabledSwitch" OnContent="" OffContent="" MinWidth="46" Width="46" HorizontalAlignment="Right" Grid.Column="2" VerticalAlignment="Center" AutomationProperties.Name="启用当前游戏提醒"/>
+            </Grid>
+                <TextBlock x:Name="Notice" TextWrapping="Wrap" Visibility="Collapsed" Foreground="{ThemeResource SystemFillColorCautionBrush}"/>
+                <StackPanel x:Name="Details" Spacing="8">
+                    <TextBlock Style="{StaticResource Group}" Text="提醒内容"/>
+            <Grid Style="{StaticResource Panel}" >
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <FontIcon FontSize="18" Glyph="&#xE945;" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                    <TextBlock x:Name="ResourceTitle" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="LeadHint" Style="{StaticResource Caption}" Text=""/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Right"><ToggleSwitch x:Name="FullAlert" OnContent="" OffContent="" MinWidth="46" Width="46" HorizontalAlignment="Right" Grid.Column="2" VerticalAlignment="Center" AutomationProperties.Name="资源回满"/><StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="提前" VerticalAlignment="Center"/>
+                        <NumberBox x:Name="LeadMinutes" Minimum="0" Maximum="180" SmallChange="5" Width="102" SpinButtonPlacementMode="Compact" AutomationProperties.Name="提前提醒分钟数"/>
+                        <TextBlock Text="分钟" VerticalAlignment="Center"/>
+                    </StackPanel></StackPanel>
+            </Grid>
+            <Grid Style="{StaticResource Panel}" >
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <FontIcon FontSize="18" Glyph="&#xE73A;" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                    <TextBlock x:Name="TaskTitle" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock  Style="{StaticResource Caption}" Text="在所选时间检查最近两小时内同步的便笺，只在进度未满时提醒。"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Right"><ToggleSwitch x:Name="TaskAlert" OnContent="" OffContent="" MinWidth="46" Width="46" HorizontalAlignment="Right" Grid.Column="2" VerticalAlignment="Center" AutomationProperties.Name="每日任务"/><TimePicker x:Name="TaskAt" ClockIdentifier="24HourClock" AutomationProperties.Name="每日提醒时间" HorizontalAlignment="Right"/></StackPanel>
+            </Grid>
+            <Grid Style="{StaticResource Panel}" x:Name="DispatchPanel">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <FontIcon FontSize="18" Glyph="&#xE81C;" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                    <TextBlock x:Name="DispatchTitle" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock  Style="{StaticResource Caption}" Text="根据上次同步的剩余时间，到点提醒你领取奖励。"/>
+                </StackPanel>
+                <ToggleSwitch x:Name="DispatchAlert" OnContent="" OffContent="" MinWidth="46" Width="46" HorizontalAlignment="Right" Grid.Column="2" VerticalAlignment="Center" AutomationProperties.Name="派遣完成"/>
+            </Grid>
+                    <TextBlock Style="{StaticResource Group}" Text="免打扰"/>
+            <Grid Style="{StaticResource Panel}" >
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <FontIcon FontSize="18" Glyph="&#xE7FC;" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                    <TextBlock Text="游戏时静音" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock  Style="{StaticResource Caption}" Text="运行任一已登记游戏时，跳过所有来自本游戏的提醒。"/>
+                </StackPanel>
+                <ToggleSwitch x:Name="GamingMute" OnContent="" OffContent="" MinWidth="46" Width="46" HorizontalAlignment="Right" Grid.Column="2" VerticalAlignment="Center" AutomationProperties.Name="游戏时静音"/>
+            </Grid>
+            <Grid Style="{StaticResource Panel}" >
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <FontIcon FontSize="18" Glyph="&#xE708;" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                    <TextBlock Text="定时静音" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="QuietHint" Style="{StaticResource Caption}" Text=""/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Right"><ToggleSwitch x:Name="NightMute" OnContent="" OffContent="" MinWidth="46" Width="46" HorizontalAlignment="Right" Grid.Column="2" VerticalAlignment="Center" AutomationProperties.Name="定时静音"/><StackPanel Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Text="从" VerticalAlignment="Center"/><TimePicker x:Name="QuietFrom" ClockIdentifier="24HourClock" AutomationProperties.Name="静音开始时间" HorizontalAlignment="Right"/></StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Text="至" VerticalAlignment="Center"/><TimePicker x:Name="QuietUntil" ClockIdentifier="24HourClock" AutomationProperties.Name="静音结束时间" HorizontalAlignment="Right"/></StackPanel>
+                    </StackPanel></StackPanel>
+            </Grid>
+                </StackPanel>
+                <StackPanel Spacing="6" Margin="4,8,4,0">
+                    <TextBlock Style="{StaticResource Caption}" Text="提醒使用本次启动后同步的便笺，不会额外请求账号数据。≈ 表示本地估算，游玩或切换角色后请重新同步。"/>
+                    <TextBlock Style="{StaticResource Caption}" Text="请保持 Plus 运行或驻留托盘。使用管理员权限或系统通知不可用时，提醒会在应用内显示。"/>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</sf:PageBase>

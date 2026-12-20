@@ -1,0 +1,109 @@
+<UserControl x:Class="Starward.Features.GameRecord.DailyNote.DailyNoteCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Loaded="Card_Loaded" Unloaded="Card_Unloaded" Width="228" HorizontalAlignment="Right">
+    <UserControl.Resources>
+        <AcrylicBrush x:Key="NoteAcrylic" TintColor="#2B2316" TintOpacity="0.70" TintLuminosityOpacity="0.75" FallbackColor="#FF30291D"/>
+        <Style x:Key="NoteFlyout" TargetType="FlyoutPresenter">
+            <Setter Property="Background" Value="{StaticResource NoteAcrylic}"/>
+            <Setter Property="Padding" Value="18"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="BorderBrush" Value="#40FFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="MaxHeight" Value="480"/>
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+        </Style>
+        <Style x:Key="NoteSmallButton" TargetType="Button">
+            <Setter Property="Padding" Value="4"/>
+            <Setter Property="MinWidth" Value="28"/>
+            <Setter Property="MinHeight" Value="28"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+    </UserControl.Resources>
+    <Border x:Name="Plate" Padding="12,9,12,11" CornerRadius="14" BorderThickness="1" BorderBrush="#40FFFFFF" Background="{StaticResource NoteAcrylic}">
+        <StackPanel Spacing="8">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Grid ColumnSpacing="6">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                    <TextBlock x:Name="Heading" Text="实时便笺" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="#FFF7DA9D"/>
+                    <TextBlock x:Name="UpdatedText" Grid.Column="1" FontSize="9" VerticalAlignment="Center" Foreground="#FFE0D5C1" TextTrimming="CharacterEllipsis"/>
+                </Grid>
+                <StackPanel Grid.Column="1" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="3">
+                    <Button x:Name="RefreshButton" Style="{StaticResource NoteSmallButton}" Click="Refresh_Click" AutomationProperties.Name="刷新便笺" ToolTipService.ToolTip="刷新便笺">
+                        <FontIcon Glyph="&#xE72C;" FontSize="12" Foreground="#FFF5EBDC"/>
+                    </Button>
+                <Button Style="{StaticResource NoteSmallButton}" AutomationProperties.Name="便笺设置" ToolTipService.ToolTip="便笺设置">
+                    <FontIcon Glyph="&#xE713;" FontSize="12" Foreground="#FFF5EBDC"/>
+                    <Button.Flyout>
+                        <Flyout x:Name="RefreshSettings" Placement="TopEdgeAlignedRight" Opening="RefreshSettings_Opening" FlyoutPresenterStyle="{StaticResource NoteFlyout}">
+                            <StackPanel RequestedTheme="Dark" Width="258" Spacing="10">
+                                <Grid x:Name="Alerts" ColumnSpacing="8" Padding="0,4,0,0">
+                                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="便笺提醒" FontWeight="SemiBold" Foreground="#FFFFF7E7" VerticalAlignment="Center"/>
+                                    <ToggleSwitch x:Name="EnableAlerts" Grid.Column="1" OnContent="" OffContent="" MinWidth="44" Width="44"
+                                                  AutomationProperties.Name="当前游戏的便笺提醒" Toggled="Alerts_Toggled"/>
+                                    <Button x:Name="AlertSettingsLink" Grid.Column="2" Content="详细设置  ›" FontSize="12" CornerRadius="8"
+                                            Foreground="#FFF7DA9D" Click="OpenAlerts_Click"/>
+                                </Grid>
+                                <TextBlock x:Name="AlertError" Foreground="#FFF7DA9D" FontSize="12" TextWrapping="Wrap" Visibility="Collapsed"/>
+                                <Border Height="1" Background="#30FFFFFF"/>
+                                <ScrollViewer MaxHeight="318" VerticalScrollBarVisibility="Auto">
+                                    <StackPanel Margin="0,0,12,0" Spacing="8">
+                                        <Grid>
+                                            <TextBlock Text="便笺首页项目" FontWeight="SemiBold" Foreground="#FFFFF7E7"/>
+                                            <TextBlock Text="选择 1–3 项" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="11" Foreground="#FFE0D5C1"/>
+                                        </Grid>
+                                        <Grid x:Name="MetricChoices" ColumnSpacing="6">
+                                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                        </Grid>
+                                        <TextBlock x:Name="SelectionMessage" FontSize="11" TextWrapping="Wrap" Foreground="#FFF7DA9D" Visibility="Collapsed"/>
+                                        <TextBlock Text="刷新频率" FontWeight="SemiBold" Foreground="#FFFFF7E7"/>
+                                        <CheckBox x:Name="AutomaticRefresh" Content="前台自动刷新" Foreground="#FFFFF7E7" Checked="AutomaticRefresh_Changed" Unchecked="AutomaticRefresh_Changed"/>
+                                        <NumberBox x:Name="RefreshMinutes" Header="刷新间隔（分钟）" Minimum="5" Maximum="1440" Value="30" SpinButtonPlacementMode="Compact"/>
+                                        <TextBlock Text="设置应用于所有游戏。关闭自动刷新后，点击刷新图标获取数据。" FontSize="11" TextWrapping="Wrap" Foreground="#FFE0D5C1"/>
+                                    </StackPanel>
+                                </ScrollViewer>
+                                <Button Content="保存项目与刷新设置" Click="SaveRefreshSettings_Click" HorizontalAlignment="Stretch" CornerRadius="8"/>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+                    <Button x:Name="DetailsButton" Style="{StaticResource NoteSmallButton}" AutomationProperties.Name="查看便笺详情" ToolTipService.ToolTip="查看详情">
+                        <FontIcon Glyph="&#xE70E;" FontSize="10" Foreground="#FFF5EBDC"/>
+                        <Button.Flyout>
+                            <Flyout x:Name="DetailFlyout" Placement="TopEdgeAlignedRight" Opening="DetailFlyout_Opening" FlyoutPresenterStyle="{StaticResource NoteFlyout}">
+                                <StackPanel Width="252" Spacing="12">
+                                    <StackPanel Spacing="5">
+                                        <TextBlock x:Name="RoleText" FontSize="15" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#FFFFF7E7"/>
+                                        <TextBlock x:Name="RoleMetaText" FontSize="11" TextWrapping="Wrap" Foreground="#FFE0D5C1"/>
+                                    </StackPanel>
+                                    <ComboBox x:Name="Roles" HorizontalAlignment="Stretch" SelectionChanged="Roles_SelectionChanged" AutomationProperties.Name="选择当前通行证的角色">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Spacing="3">
+                                                    <TextBlock Text="{Binding Nickname}" FontSize="12"/>
+                                                    <TextBlock Text="{Binding RegionName}" FontSize="10" Opacity="0.7"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <StackPanel x:Name="DetailRows"/>
+                                    <TextBlock x:Name="DetailText" FontSize="12" TextWrapping="Wrap" Foreground="#FFF7DA9D" Visibility="Collapsed"/>
+                                    <Button x:Name="ReLoginButton" Content="重新登录通行证" Click="Login_Click" Visibility="Collapsed" HorizontalAlignment="Stretch"/>
+                                    <Button Content="打开游戏战绩" Click="Records_Click" HorizontalAlignment="Stretch" Padding="12,9" CornerRadius="8"/>
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
+            </Grid>
+            <Grid x:Name="Metrics" ColumnSpacing="8"/>
+            <StackPanel x:Name="Notice" Spacing="5" Visibility="Collapsed">
+                <TextBlock x:Name="NoticeText" FontSize="11" TextWrapping="Wrap" Foreground="#FFFFF7E7"/>
+                <Button x:Name="LoginButton" Content="登录通行证" Click="Login_Click" FontSize="11" Padding="8,3" MinHeight="26"/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

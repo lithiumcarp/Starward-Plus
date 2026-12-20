@@ -2,9 +2,14 @@ using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml.Controls;
 using System;
+using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Navigation;
+using Starward.Helpers;
 
 
 namespace Starward.Features.Setting;
+
+internal sealed record ReminderTarget(string Game);
 
 public sealed partial class SettingPage : PageBase
 {
@@ -16,11 +21,37 @@ public sealed partial class SettingPage : PageBase
     public SettingPage()
     {
         this.InitializeComponent();
-        Frame_Setting.Navigate(typeof(AboutSetting));
+        Frame_Setting.IsNavigationStackEnabled = false;
         WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(this, (_, _) => this.Bindings.Update());
     }
 
 
+
+    private string? _game;
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        _game = CurrentGameBiz.Game;
+        if (e.Parameter is ReminderTarget target)
+        {
+            _game = target.Game;
+            Sections.SelectedItem = ReminderItem;
+            NavigateSection(typeof(ReminderSetting));
+        }
+        else
+        {
+            Sections.SelectedItem = Sections.MenuItems[0];
+            NavigateSection(typeof(AboutSetting));
+        }
+    }
+
+    private void NavigateSection(Type type)
+    {
+        if (Frame_Setting.Content?.GetType() == type) return;
+        Frame_Setting.Navigate(type, type == typeof(ReminderSetting) ? _game : null, new SuppressNavigationTransitionInfo());
+        if (IsLoaded) PlusMotion.Reveal(Frame_Setting, MotionPreferences.Duration(190, 95), 0, 7);
+    }
 
     private void NavigationView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
     {
@@ -30,6 +61,7 @@ public sealed partial class SettingPage : PageBase
             {
                 nameof(AboutSetting) => typeof(AboutSetting),
                 nameof(GeneralSetting) => typeof(GeneralSetting),
+                nameof(ReminderSetting) => typeof(ReminderSetting),
                 nameof(DownloadSetting) => typeof(DownloadSetting),
                 nameof(FileManageSetting) => typeof(FileManageSetting),
                 nameof(ScreenshotSetting) => typeof(ScreenshotSetting),
@@ -41,7 +73,7 @@ public sealed partial class SettingPage : PageBase
             };
             if (type is not null)
             {
-                Frame_Setting.Navigate(type);
+                NavigateSection(type);
             }
         }
         catch (Exception ex)

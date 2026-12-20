@@ -23,7 +23,7 @@ internal class GameInstallService
 
     private readonly HoYoPlayService _hoYoPlayService;
 
-    private readonly SemaphoreSlim _getProgressSemaphore = new(1);
+    private readonly SemaphoreSlim _getProgressSemaphore = new(1, 1);
 
 
     public GameInstallService(ILogger<GameInstallService> logger, HoYoPlayService hoYoPlayService)
@@ -60,6 +60,10 @@ internal class GameInstallService
                 {
                     foreach (GameInstallProgressDTO? item in list.List)
                     {
+                        if (item.Operation is (int)GameInstallOperation.PreMerge)
+                        {
+                            continue;
+                        }
                         AddOrUpdateTask(item);
                     }
                 }
@@ -108,6 +112,7 @@ internal class GameInstallService
             task.AudioLanguage = value.AudioLanguage;
             task.CategoryScenario = value.CategoryScenario;
             task.Timestamp = value.Timestamp;
+            task.WorkerProcessId = value.WorkerProcessId;
             task.CurrentStep = value.CurrentStep;
             task.TotalStep = value.TotalStep;
             task.Step = value.Step;
@@ -128,6 +133,7 @@ internal class GameInstallService
             task = GameInstallProgress.FromDTO(dto);
             _tasks.TryAdd(gameId, task);
         }
+        DownloadTelemetry.ForGame(gameId).Update(task);
         if (task.State is RunnerState.Stop or RunnerState.Finish)
         {
             _tasks.TryRemove(gameId, out _);

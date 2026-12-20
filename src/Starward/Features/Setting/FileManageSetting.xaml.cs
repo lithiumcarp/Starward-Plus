@@ -1,4 +1,5 @@
-﻿using CommunityToolkit.Mvvm.Input;
+using Starward.Helpers;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Windows.AppLifecycle;
@@ -8,7 +9,10 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Windows.Storage;
 using Windows.System;
@@ -32,7 +36,14 @@ public sealed partial class FileManageSetting : PageBase
     protected override void OnLoaded()
     {
         GetLastBackupTime();
-        _ = UpdateCacheSizeAsync();
+        _loading=true;
+        AutoVersions.IsOn=StorageCare.AutoVersions;
+        AutoSnapshots.IsOn=StorageCare.AutoSnapshots;
+        AutoImages.IsOn=StorageCare.AutoImages;
+        AutoVersions.IsEnabled=Verify.IsEnabled=Repair.IsEnabled=StorageCare.Entry!=null;
+        if (!Verify.IsEnabled) Status.Text="固定入口维护仅适用于已安装的当前版本。";
+        _loading=false;
+        _ = RefreshAsync();
     }
 
 
@@ -49,42 +60,14 @@ public sealed partial class FileManageSetting : PageBase
     [RelayCommand]
     private async Task ChangeUserDataFolderAsync()
     {
-        try
+        await new ContentDialog
         {
-            var dialog = new ContentDialog
-            {
-                Title = Lang.SettingPage_ReselectDataFolder,
-                // 当前数据文件夹的位置是：
-                // 想要重新选择吗？（你需要在选择前手动迁移数据文件）
-                Content = $"""
-                {Lang.SettingPage_TheCurrentLocationOfTheDataFolderIs}
-
-                {AppConfig.UserDataFolder}
-
-                {Lang.SettingPage_WouldLikeToReselectDataFolder}
-                """,
-                PrimaryButtonText = Lang.Common_Yes,
-                SecondaryButtonText = Lang.Common_Cancel,
-                DefaultButton = ContentDialogButton.Secondary,
-                XamlRoot = this.XamlRoot,
-            };
-            var result = await dialog.ShowAsync();
-            if (result is ContentDialogResult.Primary)
-            {
-                AppConfig.UserDataFolder = null!;
-                AppConfig.SaveConfiguration();
-                AppInstance.GetCurrent().UnregisterKey();
-                Process.Start(AppConfig.StarwardExecutePath);
-                App.Current.Exit(true);
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Change data folder");
-        }
+            Title = "Starward Plus",
+            Content = $"Starward Plus 使用独立的数据目录。安装版在首次安装时选择资源位置，以后更新和重装会继续引用它；移动程序文件夹不会移动该位置。请保留原数据目录。\n\n当前资源目录：\n{PlusIdentity.Paths.Root}",
+            CloseButtonText = Lang.Common_Cancel,
+            XamlRoot = this.XamlRoot,
+        }.ShowWithMotionAsync();
     }
-
-
 
     /// <summary>
     /// 打开数据文件夹
@@ -126,12 +109,12 @@ public sealed partial class FileManageSetting : PageBase
                 DefaultButton = ContentDialogButton.Secondary,
                 XamlRoot = this.XamlRoot,
             };
-            var result = await dialog.ShowAsync();
+            var result = await dialog.ShowWithMotionAsync();
             if (result == ContentDialogResult.Primary)
             {
                 AppConfig.DeleteAllSettings();
                 AppInstance.GetCurrent().UnregisterKey();
-                Process.Start(AppConfig.StarwardExecutePath);
+                Process.Start(new ProcessStartInfo(AppConfig.StarwardExecutePath) { Arguments = PlusIdentity.ChildRootArgument });
                 App.Current.Exit(true);
             }
         }
@@ -161,7 +144,7 @@ public sealed partial class FileManageSetting : PageBase
         {
             if (DatabaseService.TryGetValue("LastBackupDatabase", out string? file, out DateTime time))
             {
-                file = Path.Join(AppConfig.UserDataFolder, "DatabaseBackup", file);
+                file = Path.Join(PlusIdentity.Paths.Backups, file);
                 if (File.Exists(file))
                 {
                     LastDatabaseBackupTime = $"{Lang.SettingPage_LastBackup}  {time:yyyy-MM-dd HH:mm:ss}";
@@ -184,7 +167,7 @@ public sealed partial class FileManageSetting : PageBase
         {
             if (Directory.Exists(AppConfig.UserDataFolder))
             {
-                var folder = Path.Combine(AppConfig.UserDataFolder, "DatabaseBackup");
+                var folder = PlusIdentity.Paths.Backups;
                 Directory.CreateDirectory(folder);
                 DateTime time = DateTime.Now;
                 await Task.Run(() =>
@@ -215,7 +198,7 @@ public sealed partial class FileManageSetting : PageBase
         {
             if (DatabaseService.TryGetValue("LastBackupDatabase", out string? file, out DateTime time))
             {
-                file = Path.Join(AppConfig.UserDataFolder, "DatabaseBackup", file);
+                file = Path.Join(PlusIdentity.Paths.Backups, file);
                 if (File.Exists(file))
                 {
                     var item = await StorageFile.GetFileFromPathAsync(file);
@@ -271,7 +254,7 @@ public sealed partial class FileManageSetting : PageBase
             }
             else
             {
-                await Launcher.LaunchFolderPathAsync(Path.Combine(AppConfig.CacheFolder, "log"));
+                await Launcher.LaunchFolderPathAsync(PlusIdentity.Paths.Logs);
             }
         }
         catch (Exception ex)
@@ -287,149 +270,112 @@ public sealed partial class FileManageSetting : PageBase
 
 
 
-    #region Cache
+    private bool _loading;
+    private bool _busy;
+    private List<StorageCare.Item> _items=[];
 
+    private void PolicyChanged(object sender,RoutedEventArgs args)
+    {
+        if (_loading || !IsLoaded || sender is not ToggleSwitch toggle) return;
+        if (!AppConfig.TrySetValue(toggle.IsOn,toggle.Name))
+        {
+            _loading=true;
+            toggle.IsOn=!toggle.IsOn;
+            _loading=false;
+            InAppToast.MainWindow?.Warning("未能保存自动管理偏好。");
+        }
+    }
 
-    public bool ClearLauncherBackground { get; set => SetProperty(ref field, value); }
+    private async void ShowBackups(object sender,RoutedEventArgs args)
+    {
+        try { await Launcher.LaunchFolderPathAsync(PlusIdentity.Paths.Backups); }
+        catch (Exception e) { InAppToast.MainWindow?.Error(e); }
+    }
 
-    public string LogCacheSize { get; set => SetProperty(ref field, value); } = "0.00 KB";
+    private async void MaintainClicked(object sender,RoutedEventArgs args)
+    {
+        bool repair=ReferenceEquals(sender,Repair);
+        Verify.IsEnabled=Repair.IsEnabled=false;
+        Status.Text=repair?"正在检查快捷方式…":"正在逐项核对程序文件…";
+        try
+        {
+            bool ok=await StorageCare.RunEntryAsync(repair?"--repair":"--verify-files "+PlusIdentity.Version);
+            Status.Text=repair ? (ok?"已检查桌面和开始菜单。若任务栏仍显示旧图标，请从开始菜单重新固定。":"部分入口无法更新，请检查是否有同名快捷方式或重新固定。")
+                : (ok?"程序文件与安装清单一致。":"程序文件缺失或被修改，请重新运行安装包修复。");
+        }
+        catch(Exception e) { Status.Text=e.Message; }
+        finally { Verify.IsEnabled=Repair.IsEnabled=StorageCare.Entry!=null; }
+    }
 
-    public string ImageCacheSize { get; set => SetProperty(ref field, value); } = "0.00 KB";
+    private static string Size(long bytes) => bytes >= 1073741824 ? $"{bytes/1073741824d:N2} GiB" : $"{bytes/1048576d:N2} MiB";
+    private async void ScanClicked(object sender,RoutedEventArgs args) => await RefreshAsync();
 
-    public string WebCacheSize { get; set => SetProperty(ref field, value); } = "0.00 KB";
+    private async Task RefreshAsync()
+    {
+        if (_busy) return;
+        _busy=true;
+        Rescan.IsEnabled=Review.IsEnabled=false;
+        Estimate.Text="正在检查可清理项目…";
+        try
+        {
+            var summary=await Task.Run(()=>StorageCare.Scan());
+            if (!IsLoaded) return;
+            var sum=summary.Sizes.Sum();
+            Total.Text="文件合计   "+Size(sum);
+            string[] names=["程序文件","用户数据","缓存与壁纸","备份","网页数据与日志"];
+            Windows.UI.Color[] colors=[ColorHelper.FromArgb(255,143,185,244),ColorHelper.FromArgb(255,144,209,190),
+                ColorHelper.FromArgb(255,239,197,133),ColorHelper.FromArgb(255,188,169,236),ColorHelper.FromArgb(255,159,172,188)];
+            Bar.Children.Clear();
+            Bar.ColumnDefinitions.Clear();
+            Legend.Children.Clear();
+            for(int i=0;i<names.Length;i++)
+            {
+                var brush=new SolidColorBrush(colors[i]);
+                Bar.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength((double)summary.Sizes[i]/Math.Max(1,sum),GridUnitType.Star)});
+                var segment=new Border {Background=brush};
+                Grid.SetColumn(segment,i);
+                Bar.Children.Add(segment);
+                var row=new Grid();
+                row.Children.Add(new Border {Background=brush,Width=9,Height=9,CornerRadius=new CornerRadius(5),HorizontalAlignment=HorizontalAlignment.Left});
+                row.Children.Add(new TextBlock {Text=names[i],Margin=new Thickness(20,0,0,0)});
+                row.Children.Add(new TextBlock {Text=Size(summary.Sizes[i]),HorizontalAlignment=HorizontalAlignment.Right});
+                Legend.Children.Add(row);
+            }
+            _items=summary.Items;
+            Estimate.Text=(_items.Count==0?"暂无可安全清理的项目。":$"预计可清理 {Size(_items.Sum(x=>x.Bytes))}，确认前不会删除。")+
+                (summary.Skipped>0?$" 已跳过 {summary.Skipped} 个无法确认的目录。":"");
+            Review.IsEnabled=_items.Count>0;
+            PlusMotion.Reveal(Bar,MotionPreferences.Duration(230,100),0,3);
+        }
+        catch(Exception e) { Estimate.Text="扫描未完成，未删除文件。"+e.Message; }
+        finally { _busy=false; Rescan.IsEnabled=true; }
+    }
 
-    public string GameCacheSize { get; set => SetProperty(ref field, value); } = "0.00 KB";
-
-    public string LauncherBackgroundSize { get; set => SetProperty(ref field, value); } = "0.00 KB";
-
-
-    /// <summary>
-    /// 更新缓存大小
-    /// </summary>
-    /// <returns></returns>
-    private async Task UpdateCacheSizeAsync()
+    private async void ReviewClicked(object sender,RoutedEventArgs args)
     {
         try
         {
-            var local = AppConfig.CacheFolder;
-            LogCacheSize = await GetFolderSizeStringAsync(Path.Combine(local, "log"));
-            ImageCacheSize = await GetFolderSizeStringAsync(Path.Combine(local, "cache"));
-            WebCacheSize = await GetFolderSizeStringAsync(Path.Combine(local, "webview"));
-            GameCacheSize = await GetFolderSizeStringAsync(Path.Combine(local, "game"));
-            LauncherBackgroundSize = await GetFolderSizeStringAsync(Path.Combine(local, "bg"));
+            var list=new StackPanel {Spacing=8};
+            var choices=new List<CheckBox>();
+            foreach(var group in _items.GroupBy(i=>i.Kind))
+            {
+                var box=new CheckBox { Content=$"{group.Key} · {group.Count()} 项   {Size(group.Sum(x=>x.Bytes))}",
+                    IsChecked=group.Key!=StorageCare.History, Tag=group.Key };
+                list.Children.Add(box);
+                choices.Add(box);
+                if (group.Key!=StorageCare.Images)
+                    list.Children.Add(new TextBlock { Text=string.Join("\n",group.Select(i=>Path.GetFileName(i.Folder))),FontSize=12,Opacity=.8 });
+            }
+            list.Children.Add(new TextBlock {Text="历史备份来自早期安装器，未记录升级结果。请核对后再勾选。清理无法撤销，正在使用或已变化的文件会跳过。",TextWrapping=TextWrapping.Wrap});
+            var dialog=new ContentDialog {Title="确认清理范围",Content=new ScrollViewer {Content=list,MaxHeight=340},
+                PrimaryButtonText="清理所选",CloseButtonText="取消",DefaultButton=ContentDialogButton.Close,XamlRoot=XamlRoot};
+            if (await dialog.ShowWithMotionAsync()!=ContentDialogResult.Primary) return;
+            var selected=_items.Where(x=>choices.Any(b=>b.IsChecked==true && (string)b.Tag==x.Kind)).ToList();
+            Review.IsEnabled=Rescan.IsEnabled=false;
+            var removed=await Task.Run(()=>StorageCare.Clean(selected,true));
+            await RefreshAsync();
+            Estimate.Text="已清理 "+Size(removed)+"。 "+Estimate.Text;
         }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Update cache size");
-        }
+        catch(Exception e) { InAppToast.MainWindow?.Error(e); await RefreshAsync(); }
     }
-
-
-
-    private static async Task<string> GetFolderSizeStringAsync(string folder) => await Task.Run(() =>
-    {
-        if (Directory.Exists(folder))
-        {
-            double size = Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Sum(file => new FileInfo(file).Length);
-            if (size < (1 << 20))
-            {
-                return $"{size / (1 << 10):F2} KB";
-            }
-            else
-            {
-                return $"{size / (1 << 20):F2} MB";
-            }
-        }
-        else
-        {
-            return "0.00 KB";
-        }
-    });
-
-
-
-    /// <summary>
-    /// 清除缓存
-    /// </summary>
-    /// <returns></returns>
-    [RelayCommand]
-    private async Task ClearCacheAsync()
-    {
-        try
-        {
-            var local = AppConfig.CacheFolder;
-            await DeleteFolderAsync(Path.Combine(local, "log"));
-            await DeleteFolderAsync(Path.Combine(local, "crash"));
-            await DeleteFolderAsync(Path.Combine(local, "cache"));
-            await DeleteFolderAsync(Path.Combine(local, "webview"));
-            await DeleteFolderAsync(Path.Combine(local, "update"));
-            await DeleteFolderAsync(Path.Combine(local, "game"));
-            await ClearUpLauncherBackgroundFileAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Clear cache");
-        }
-        await UpdateCacheSizeAsync();
-    }
-
-
-
-    private async Task DeleteFolderAsync(string folder) => await Task.Run(() =>
-    {
-        if (Directory.Exists(folder))
-        {
-            try
-            {
-                Directory.Delete(folder, true);
-                Directory.CreateDirectory(folder);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Delete folder '{folder}'", folder);
-            }
-        }
-    });
-
-
-
-    private async Task ClearUpLauncherBackgroundFileAsync()
-    {
-        if (!ClearLauncherBackground)
-        {
-            return;
-        }
-        string bg = Path.Combine(AppConfig.CacheFolder, "bg");
-        if (Directory.Exists(bg))
-        {
-            try
-            {
-                string[] files = Directory.GetFiles(bg);
-                foreach (var file in files)
-                {
-
-                    string name = Path.GetFileNameWithoutExtension(file);
-                    if (Regex.IsMatch(name, @"^[a-fA-F0-9]{32}_\d+$"))
-                    {
-                        try
-                        {
-                            // 视频文件在播放时会被占用
-                            File.Delete(file);
-                        }
-                        catch { }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Clear up launcher background file");
-            }
-        }
-    }
-
-
-    #endregion
-
-
-
 }

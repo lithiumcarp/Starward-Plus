@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <sf:PageBase x:Class="Starward.Features.Setting.SettingPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -16,7 +16,7 @@
 
     <Grid>
 
-        <NavigationView IsBackButtonVisible="Collapsed"
+        <NavigationView x:Name="Sections" IsBackButtonVisible="Collapsed"
                         IsPaneToggleButtonVisible="False"
                         IsSettingsVisible="False"
                         ItemInvoked="NavigationView_ItemInvoked"
@@ -34,56 +34,58 @@
                 <TextBlock Margin="16,12,0,8"
                            FontSize="20"
                            FontWeight="Bold"
-                           Text="{x:Bind lang:Lang.SettingPage_AppSettings}" />
+                           Text="{x:Bind lang:Lang.SettingPage_AppSettings, Mode=OneTime}" />
             </NavigationView.PaneHeader>
 
             <NavigationView.MenuItems>
                 <!--  关于  -->
-                <NavigationViewItem Content="{x:Bind lang:Lang.SettingPage_About}"
-                                    IsSelected="True"
+                <NavigationViewItem Content="{x:Bind lang:Lang.SettingPage_About, Mode=OneTime}"
                                     Tag="AboutSetting">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE946;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <!--  通用  -->
-                <NavigationViewItem Content="{x:Bind lang:Lang.SettingPage_General}" Tag="GeneralSetting">
+                <NavigationViewItem Content="{x:Bind lang:Lang.SettingPage_General, Mode=OneTime}" Tag="GeneralSetting">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE81E;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItem x:Name="ReminderItem" Content="便笺提醒" Tag="ReminderSetting">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xEA8F;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <!--  下载  -->
-                <NavigationViewItem Content="{x:Bind lang:Lang.SettingPage_Download}" Tag="DownloadSetting">
+                <NavigationViewItem Content="{x:Bind lang:Lang.SettingPage_Download, Mode=OneTime}" Tag="DownloadSetting">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xEBD3;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <!--  文件管理  -->
-                <NavigationViewItem Content="{x:Bind lang:Lang.SettingPage_FileManagement}" Tag="FileManageSetting">
+                <NavigationViewItem Content="存储与资源管理" Tag="FileManageSetting">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE8F1;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <!--  截图  -->
-                <NavigationViewItem Content="{x:Bind lang:Lang.MainPage_GameScreenshot}" Tag="ScreenshotSetting">
+                <NavigationViewItem Content="{x:Bind lang:Lang.MainPage_GameScreenshot, Mode=OneTime}" Tag="ScreenshotSetting">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE91B;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <!--  快捷键  -->
-                <NavigationViewItem Content="{x:Bind lang:Lang.SettingPage_KeyboardShortcuts}" Tag="HotkeySetting">
+                <NavigationViewItem Content="{x:Bind lang:Lang.SettingPage_KeyboardShortcuts, Mode=OneTime}" Tag="HotkeySetting">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xEDA7;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <!--  手柄增强  -->
-                <NavigationViewItem Content="{x:Bind lang:Lang.SettingPage_ControllerEnhancement}" Tag="GamepadControlSetting">
+                <NavigationViewItem Content="{x:Bind lang:Lang.SettingPage_ControllerEnhancement, Mode=OneTime}" Tag="GamepadControlSetting">
                     <NavigationViewItem.Icon>
                         <FontIcon FontFamily="{ThemeResource XboxFluent2}" Glyph="&#xE9CD;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <!--  高级  -->
-                <NavigationViewItem Content="{x:Bind lang:Lang.SettingPage_Advanced}"
+                <NavigationViewItem Content="{x:Bind lang:Lang.SettingPage_Advanced, Mode=OneTime}"
                                     Tag="AdvancedSetting"
                                     Visibility="Collapsed">
                     <NavigationViewItem.Icon>
@@ -94,7 +96,7 @@
                 <NavigationViewItemSeparator />
 
                 <!--  工具箱  -->
-                <NavigationViewItem Content="{x:Bind lang:Lang.SettingPage_Toolbox}" Tag="ToolboxSetting">
+                <NavigationViewItem Content="{x:Bind lang:Lang.SettingPage_Toolbox, Mode=OneTime}" Tag="ToolboxSetting">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xEC7A;" />
                     </NavigationViewItem.Icon>

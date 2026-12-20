@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 using Starward.Core;
 using Starward.Core.HoYoPlay;
 using Starward.Features.ViewHost;
+using Starward.Features.Background;
 using Starward.GameInstall;
 using System;
 using System.Collections.Generic;
@@ -37,6 +38,7 @@ public sealed partial class GameSwitcher : UserControl
     {
         InitializeComponent();
         InitializeSwitcher();
+        Loaded += (_, _) => SchedulePreload();
         WeakReferenceMessenger.Default.Register<PinGameIconMessage>(this, HandlePinGameIconMessage);
         WeakReferenceMessenger.Default.Register<MainViewNavigateMessage>(this, HandleMainViewNavigateMessage);
         WeakReferenceMessenger.Default.Register<EnabledLauncherConfigChangedMessage>(this, HandleEnabledLauncherConfigChangedMessage);
@@ -81,6 +83,7 @@ public sealed partial class GameSwitcher : UserControl
         finally
         {
             PinnedGameIcons.CollectionChanged += PinnedGameIcons_CollectionChanged;
+            SchedulePreload();
         }
     }
 
@@ -209,6 +212,7 @@ public sealed partial class GameSwitcher : UserControl
         try
         {
             GameEntryService.SavePinnedIcons(PinnedGameIcons);
+            SchedulePreload();
         }
         catch { }
     }
@@ -220,9 +224,10 @@ public sealed partial class GameSwitcher : UserControl
     /// </summary>
     /// <param name="sender"></param>
     /// <param name="e"></param>
-    private void Grid_GameIcon_Tapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
+    private void GameIcons_ItemClick(object sender, ItemClickEventArgs e)
     {
-        if (sender is FrameworkElement fe && fe.DataContext is PinnedGameIcon icon)
+        // Native ItemClick covers pointer, Enter and Space through one activation path.
+        if (e.ClickedItem is PinnedGameIcon icon && !ReferenceEquals(CurrentGameIcon, icon))
         {
             CurrentGameIcon?.IsSelected = false;
             CurrentGameIcon = icon;
@@ -230,7 +235,14 @@ public sealed partial class GameSwitcher : UserControl
 
             CurrentGameChanged?.Invoke(this, icon);
             AppConfig.CurrentGameId = icon.GameId.Id;
+            SchedulePreload();
         }
+    }
+
+    private void SchedulePreload()
+    {
+        if (IsLoaded && AppBackground.Current is { } background)
+            _ = background.PreloadNearbyAsync(PinnedGameIcons.Select(g => g.GameId).ToList(), CurrentGameIcon?.GameId);
     }
 
 

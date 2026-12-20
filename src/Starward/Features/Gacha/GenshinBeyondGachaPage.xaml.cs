@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.WinUI.Controls;
 using Microsoft.Extensions.Logging;
@@ -312,7 +312,7 @@ public sealed partial class GenshinBeyondGachaPage : PageBase
                 DefaultButton = ContentDialogButton.Primary,
                 XamlRoot = this.XamlRoot,
             };
-            var result = await dialog.ShowAsync();
+            var result = await ShowGameDialogAsync(dialog);
             if (result == ContentDialogResult.Primary)
             {
                 var url = textbox.Text;

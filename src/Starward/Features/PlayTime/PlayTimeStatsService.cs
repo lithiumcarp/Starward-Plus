@@ -8,7 +8,7 @@ using System.Linq;
 
 namespace Starward.Features.PlayTime;
 
-internal sealed class PlayTimeStatsService
+internal sealed partial class PlayTimeStatsService
 {
 
     private readonly ILogger<PlayTimeStatsService> _logger;
@@ -151,7 +151,7 @@ internal sealed class PlayTimeStatsService
     /// <param name="start"></param>
     /// <param name="end"></param>
     /// <returns></returns>
-    public List<PlayTimeStats> GetPlayTimeInRange(GameBiz biz, DateTimeOffset start, DateTimeOffset end)
+    public List<PlayTimeStats> GetPlayTimeInRange(GameBiz biz, DateTimeOffset start, DateTimeOffset end, bool originals = false)
     {
         biz = biz.IsBilibili() ? $"{biz.Game}_cn" : biz;
         List<PlayTimeStats> result = new();
@@ -163,10 +163,11 @@ internal sealed class PlayTimeStatsService
         }
 
         using var dapper = DatabaseService.CreateConnection();
+        using var read = dapper.BeginTransaction(deferred: true);
 
         var stats = dapper.Query<PlayTimeStats>(
-            "SELECT * FROM PlayTimeStats WHERE GameBiz = @biz AND EndTime >= @ts_start AND StartTime < @ts_end AND StartTime >= 0 AND EndTime >= StartTime;",
-            new { biz, ts_start, ts_end });
+            "SELECT * FROM PlayTimeStats WHERE GameBiz = @biz AND EndTime > @ts_start AND StartTime < @ts_end AND StartTime >= 0 AND EndTime >= StartTime;",
+            new { biz, ts_start, ts_end }, read);
         foreach (var stat in stats)
         {
             stat.StartTime = Math.Max(stat.StartTime, ts_start);
@@ -175,17 +176,18 @@ internal sealed class PlayTimeStatsService
         }
 
         var items = dapper.Query<PlayTimeItemStruct>(
-            "SELECT * FROM PlayTimeItem WHERE GameBiz = @biz AND TimeStamp >= @ts_start AND TimeStamp < @ts_end ORDER BY TimeStamp;",
-            new { biz = biz.ToString(), ts_start, ts_end }).ToList();
+            "SELECT * FROM PlayTimeItem WHERE GameBiz = @biz AND TimeStamp >= @ts_start - 60000 AND TimeStamp <= @ts_end + 60000 ORDER BY TimeStamp;",
+            new { biz = biz.ToString(), ts_start, ts_end }, read).ToList();
         stats = GetPlayTimeStats(items);
         foreach (var stat in stats)
         {
+            if (stat.EndTime <= ts_start || stat.StartTime >= ts_end) continue;
             stat.StartTime = Math.Max(stat.StartTime, ts_start);
             stat.EndTime = Math.Min(stat.EndTime, ts_end);
             result.Add(stat);
         }
 
-        return result.OrderBy(x => x.StartTime).ToList();
+        return (originals ? result : Reconcile(result)).OrderBy(x => x.StartTime).ToList();
     }
 
 

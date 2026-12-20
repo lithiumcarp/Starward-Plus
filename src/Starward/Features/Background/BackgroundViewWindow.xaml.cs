@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
+using Starward.Helpers;
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -16,6 +17,7 @@ namespace Starward.Features.Background;
 [INotifyPropertyChanged]
 public sealed partial class BackgroundViewWindow : WindowBase
 {
+    private IDisposable? _motionScope;
 
 
     public BackgroundViewWindow()
@@ -29,11 +31,15 @@ public sealed partial class BackgroundViewWindow : WindowBase
 
     private void InitializeWindow()
     {
-        Title = "Starward - Background Viewer";
+        Title = "Starward Plus - Background Viewer";
         AppWindow.TitleBar.ExtendsContentIntoTitleBar = true;
         AppWindow.TitleBar.IconShowOptions = IconShowOptions.ShowIconAndSystemMenu;
         SystemBackdrop = new DesktopAcrylicBackdrop();
         Content.KeyDown += Content_KeyDown;
+        if (Content is FrameworkElement root)
+        {
+            root.Loaded += OnMotionRootLoaded;
+        }
         Closed += BackgroundViewWindow_Closed;
         AdaptTitleBarButtonColorToActuallTheme();
         SetIcon();
@@ -107,12 +113,20 @@ public sealed partial class BackgroundViewWindow : WindowBase
         {
             WeakReferenceMessenger.Default.UnregisterAll(this);
             Content.KeyDown -= Content_KeyDown;
+            if (Content is FrameworkElement root) root.Loaded -= OnMotionRootLoaded;
+            _motionScope?.Dispose();
+            _motionScope = null;
             Closed -= BackgroundViewWindow_Closed;
         }
         catch (Exception ex)
         {
             Debug.WriteLine(ex);
         }
+    }
+
+    private void OnMotionRootLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement root) _motionScope ??= PlusMotion.Attach(root);
     }
 
 

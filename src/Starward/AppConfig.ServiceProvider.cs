@@ -1,4 +1,4 @@
-﻿using Microsoft.Data.Sqlite;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Serilog;
@@ -9,6 +9,7 @@ using Starward.Core.Gacha.ZZZ;
 using Starward.Core.GameNotice;
 using Starward.Core.GameRecord.BH3;
 using Starward.Core.GameRecord.Genshin;
+using Starward.Core.GameRecord.Planet;
 using Starward.Core.GameRecord.StarRail;
 using Starward.Core.GameRecord.ZZZ;
 using Starward.Core.HoYoPlay;
@@ -24,6 +25,7 @@ using Starward.Features.GameLauncher;
 using Starward.Features.GameRecord;
 using Starward.Features.GameRecord.BH3;
 using Starward.Features.GameRecord.Genshin;
+using Starward.Features.GameRecord.Planet;
 using Starward.Features.GameRecord.StarRail;
 using Starward.Features.GameRecord.ZZZ;
 using Starward.Features.Passport;
@@ -31,6 +33,7 @@ using Starward.Features.PlayTime;
 using Starward.Features.Screenshot;
 using Starward.Features.SelfQuery;
 using Starward.Features.Update;
+
 using Starward.GameInstall;
 using Starward.GameInstall.HotUpdate;
 using Starward.Setup.Core;
@@ -53,14 +56,14 @@ public static partial class AppConfig
     {
         if (_serviceProvider == null)
         {
-            var logFolder = Path.Combine(CacheFolder, "log");
+            var logFolder = PlusIdentity.Paths.Logs;
             Directory.CreateDirectory(logFolder);
-            LogFile = Path.Combine(logFolder, $"Starward_{DateTime.Now:yyMMdd}.log");
+            LogFile = Path.Combine(logFolder, $"StarwardPlus_{DateTime.Now:yyMMdd}.log");
             Log.Logger = new LoggerConfiguration().WriteTo.File(path: LogFile, shared: true, outputTemplate: $$"""[{Timestamp:HH:mm:ss.fff}] [{Level:u4}] [{{Path.GetFileName(Environment.ProcessPath)}} ({{Environment.ProcessId}})] {SourceContext} {ExtraContext}{NewLine}{Message}{NewLine}{Exception}{NewLine}""")
                                                   .Enrich.FromLogContext()
                                                   .MinimumLevel.Override("ZiggyCreatures.Caching.Fusion", Serilog.Events.LogEventLevel.Error)
                                                   .CreateLogger();
-            Log.Information($"Welcome to Starward v{AppVersion}\r\nSystem: {Environment.OSVersion}\r\nCommand Line: {Environment.CommandLine}");
+            Log.Information($"Welcome to Starward v{AppVersion}\r\nSystem: {Environment.OSVersion}");
 
 
             var sc = new ServiceCollection();
@@ -120,11 +123,15 @@ public static partial class AppConfig
         sc.AddSingleton<HoyolabStarRailClient>();
         sc.AddSingleton<HyperionZZZClient>();
         sc.AddSingleton<HoyolabZZZClient>();
+        sc.AddSingleton<HyperionPlanetClient>();
+        sc.AddSingleton<HoyolabPlanetClient>();
         sc.AddSingleton<GameRecordRoleService>();
         sc.AddSingleton<GameRecordBH3Service>();
         sc.AddSingleton<GameRecordGenshinService>();
         sc.AddSingleton<GameRecordStarRailService>();
         sc.AddSingleton<GameRecordZZZService>();
+        sc.AddSingleton<Starward.Features.GameRecord.DailyNote.DailyNoteCardService>();
+        sc.AddSingleton<GameRecordPlanetService>();
         sc.AddSingleton<WindowsDeviceFpService>();
         sc.AddSingleton<PassportClient>();
         sc.AddSingleton<PassportService>();
@@ -142,6 +149,8 @@ public static partial class AppConfig
         sc.AddSingleton<GenshinHotUpdateService>();
 
         sc.AddSingleton<GameAccountService>();
+
+        
 
         sc.AddSingleton<ScreenCaptureService>();
 
@@ -177,9 +186,9 @@ public static partial class AppConfig
         {
             client.DefaultRequestHeaders.Clear();
 #if DEBUG
-            client.DefaultRequestHeaders.Add("User-Agent", $"Starward.Debug/{AppVersion}");
+            client.DefaultRequestHeaders.Add("User-Agent", $"StarwardPlus/{AppVersion}");
 #else
-            client.DefaultRequestHeaders.Add("User-Agent", $"Starward/{AppVersion}");
+            client.DefaultRequestHeaders.Add("User-Agent", $"StarwardPlus/{AppVersion}");
 #endif
             client.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrHigher;
         });
@@ -200,9 +209,9 @@ public static partial class AppConfig
         {
             client.DefaultRequestHeaders.Clear();
 #if DEBUG
-            client.DefaultRequestHeaders.Add("User-Agent", $"Starward.Debug/{AppVersion}");
+            client.DefaultRequestHeaders.Add("User-Agent", $"StarwardPlus/{AppVersion}");
 #else
-            client.DefaultRequestHeaders.Add("User-Agent", $"Starward/{AppVersion}");
+            client.DefaultRequestHeaders.Add("User-Agent", $"StarwardPlus/{AppVersion}");
 #endif
             client.DefaultRequestHeaders.Add("X-Sw-Device-Id", DeviceId.ToString());
             client.DefaultRequestHeaders.Add("X-Sw-Session-Id", SessionId.ToString());

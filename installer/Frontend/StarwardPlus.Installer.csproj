@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><TargetFramework>net472</TargetFramework><UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+    <AssemblyName>StarwardPlus.Setup</AssemblyName><ApplicationIcon>../../src/logo.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <LangVersion>latest</LangVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <DebugType>none</DebugType>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <DefineConstants Condition="'$(InstallerTest)' == 'true'">$(DefineConstants);INSTALLER_TEST</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Runtime.Serialization" />
+    <Resource Include="../../src/logo.ico" Link="Assets/logo.ico" />
+    <EmbeddedResource Include="../../LICENSE" LogicalName="Installer.License" />
+    <EmbeddedResource Include="$(BackendPath)" LogicalName="Installer.Engine" Condition="Exists('$(BackendPath)')" />
+    <AssemblyMetadata Include="EngineSHA256" Value="$(BackendSHA256)" />
+    <AssemblyMetadata Include="ProductVersion" Value="$(Version)" />
+  </ItemGroup>
+  <Target Name="RequireBackend" BeforeTargets="Publish" Condition="!Exists('$(BackendPath)')">
+    <Error Text="The verified Inno backend is required for a distributable installer." />
+  </Target>
+</Project>

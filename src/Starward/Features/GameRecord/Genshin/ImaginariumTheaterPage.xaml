@@ -51,7 +51,7 @@
             <TextBlock HorizontalAlignment="Center"
                        FontSize="16"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                       Text="{x:Bind lang:Lang.HoyolabToolboxPage_NoData}" />
+                       Text="{x:Bind lang:Lang.HoyolabToolboxPage_NoData, Mode=OneTime}" />
         </StackPanel>
 
         <StackPanel Margin="0,24,0,0"
@@ -67,7 +67,7 @@
                             Orientation="Horizontal"
                             Spacing="8">
                     <FontIcon FontSize="16" Glyph="&#xE72C;" />
-                    <TextBlock Text="{x:Bind lang:Lang.Common_Refresh}" />
+                    <TextBlock Text="{x:Bind lang:Lang.Common_Refresh, Mode=OneTime}" />
                 </StackPanel>
             </Button>
             <Button Height="36"
@@ -81,7 +81,7 @@
                             Orientation="Horizontal"
                             Spacing="8">
                     <FontIcon FontSize="16" Glyph="&#xE9D9;" />
-                    <TextBlock Text="{x:Bind lang:Lang.Common_Summary}" />
+                    <TextBlock Text="{x:Bind lang:Lang.Common_Summary, Mode=OneTime}" />
                 </StackPanel>
             </Button>
         </StackPanel>
@@ -146,7 +146,7 @@
                 <Grid>
                     <!--  统计周期  -->
                     <TextBlock HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
-                        <Run Text="{x:Bind lang:Lang.ForgottenHallPage_Period}" />
+                        <Run Text="{x:Bind lang:Lang.ForgottenHallPage_Period, Mode=OneTime}" />
                         <Run Text="" />
                         <Run Text="{x:Bind CurrentTheater.StartTime.ToString('yyyy/MM/dd', x:Null)}" />
                         <Run Text=" - " />
@@ -155,7 +155,7 @@
                     <!--  演出回顾  -->
                     <TextBlock FontSize="16"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               Text="{x:Bind lang:Lang.ImaginariumTheaterPage_PastPerformances}"
+                               Text="{x:Bind lang:Lang.ImaginariumTheaterPage_PastPerformances, Mode=OneTime}"
                                Visibility="{x:Bind HasData}" />
                 </Grid>
 
@@ -188,23 +188,23 @@
                     <!--  最佳纪录  -->
                     <TextBlock Grid.Row="0"
                                VerticalAlignment="Center"
-                               Text="{x:Bind lang:Lang.ImaginariumTheaterPage_BestRecord}" />
+                               Text="{x:Bind lang:Lang.ImaginariumTheaterPage_BestRecord, Mode=OneTime}" />
                     <!--  明星挑战星章  -->
                     <TextBlock Grid.Row="1"
                                VerticalAlignment="Center"
-                               Text="{x:Bind lang:Lang.ImaginariumTheaterPage_StarChallengeStellas}" />
+                               Text="{x:Bind lang:Lang.ImaginariumTheaterPage_StarChallengeStellas, Mode=OneTime}" />
                     <!--  消耗幻剧之花  -->
                     <TextBlock Grid.Row="2"
                                VerticalAlignment="Center"
-                               Text="{x:Bind lang:Lang.ImaginariumTheaterPage_FantasiaFlowersUsed}" />
+                               Text="{x:Bind lang:Lang.ImaginariumTheaterPage_FantasiaFlowersUsed, Mode=OneTime}" />
                     <!--  触发场外观众声援  -->
                     <TextBlock Grid.Row="3"
                                VerticalAlignment="Center"
-                               Text="{x:Bind lang:Lang.ImaginariumTheaterPage_TriggeredExternalAudienceSupport}" />
+                               Text="{x:Bind lang:Lang.ImaginariumTheaterPage_TriggeredExternalAudienceSupport, Mode=OneTime}" />
                     <!--  助演角色支援其他玩家  -->
                     <TextBlock Grid.Row="4"
                                VerticalAlignment="Center"
-                               Text="{x:Bind lang:Lang.ImaginariumTheaterPage_SupportingCastCharactersAssistOtherPlayers}" />
+                               Text="{x:Bind lang:Lang.ImaginariumTheaterPage_SupportingCastCharactersAssistOtherPlayers, Mode=OneTime}" />
 
 
                     <StackPanel Grid.Row="0"
@@ -222,7 +222,7 @@
                             <Run Text="{x:Bind local:ImaginariumTheaterPage.ActX(CurrentTheater.Stat.MaxRoundId)}" />
                         </TextBlock>
                         <TextBlock VerticalAlignment="Center" Visibility="{x:Bind local:ImaginariumTheaterPage.LunarModeVisibility(CurrentTheater.Stat.DifficultyId)}">
-                            <Run Text="{x:Bind lang:Lang.ImaginariumTheaterPage_Arcana}" />
+                            <Run Text="{x:Bind lang:Lang.ImaginariumTheaterPage_Arcana, Mode=OneTime}" />
                             <Run Text="{x:Bind CurrentTheater.Stat.TarotFinishedCnt}" />
                         </TextBlock>
                     </StackPanel>
@@ -266,7 +266,7 @@
                                VerticalAlignment="Center">
                         <Run Text="{x:Bind CurrentTheater.Stat.AvatarBonusNum}" />
                         <Run Text="" />
-                        <Run Text="{x:Bind lang:Lang.SpiralAbyssPage_Times}" />
+                        <Run Text="{x:Bind lang:Lang.SpiralAbyssPage_Times, Mode=OneTime}" />
                     </TextBlock>
                     <TextBlock Grid.Row="4"
                                Grid.Column="1"
@@ -274,7 +274,7 @@
                                VerticalAlignment="Center">
                         <Run Text="{x:Bind CurrentTheater.Stat.RentCnt}" />
                         <Run Text="" />
-                        <Run Text="{x:Bind lang:Lang.SpiralAbyssPage_Times}" />
+                        <Run Text="{x:Bind lang:Lang.SpiralAbyssPage_Times, Mode=OneTime}" />
                     </TextBlock>
 
                 </Grid>
@@ -311,23 +311,23 @@
                     <!--  演出总时长  -->
                     <TextBlock Grid.Row="0"
                                VerticalAlignment="Center"
-                               Text="{x:Bind lang:Lang.ImaginariumTheaterPage_TotalPerformanceDuration}" />
+                               Text="{x:Bind lang:Lang.ImaginariumTheaterPage_TotalPerformanceDuration, Mode=OneTime}" />
                     <!--  最高伤害输出  -->
                     <TextBlock Grid.Row="1"
                                VerticalAlignment="Center"
-                               Text="{x:Bind lang:Lang.ImaginariumTheaterPage_HighestDamageDealt}" />
+                               Text="{x:Bind lang:Lang.ImaginariumTheaterPage_HighestDamageDealt, Mode=OneTime}" />
                     <!--  击败最多敌人  -->
                     <TextBlock Grid.Row="2"
                                VerticalAlignment="Center"
-                               Text="{x:Bind lang:Lang.ImaginariumTheaterPage_MostOpponentsDefeated}" />
+                               Text="{x:Bind lang:Lang.ImaginariumTheaterPage_MostOpponentsDefeated, Mode=OneTime}" />
                     <!--  最高承受伤害  -->
                     <TextBlock Grid.Row="3"
                                VerticalAlignment="Center"
-                               Text="{x:Bind lang:Lang.SpiralAbyssPage_MostDamageTaken}" />
+                               Text="{x:Bind lang:Lang.SpiralAbyssPage_MostDamageTaken, Mode=OneTime}" />
                     <!--  最快完成演出队伍  -->
                     <TextBlock Grid.Row="4"
                                VerticalAlignment="Center"
-                               Text="{x:Bind lang:Lang.ImaginariumTheaterPage_TeamThatCompletedThePerformanceFastest}" />
+                               Text="{x:Bind lang:Lang.ImaginariumTheaterPage_TeamThatCompletedThePerformanceFastest, Mode=OneTime}" />
 
                     <TextBlock Grid.Row="0"
                                Grid.Column="1"
@@ -474,7 +474,7 @@
                                             </Grid.RowDefinitions>
                                             <TextBlock VerticalAlignment="Center"
                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                       Text="{x:Bind lang:Lang.ImaginariumTheaterPage_BrilliantBlessing}" />
+                                                       Text="{x:Bind lang:Lang.ImaginariumTheaterPage_BrilliantBlessing, Mode=OneTime}" />
                                             <sc:ColorfulTextBlock Grid.Row="1"
                                                                   FontSize="12"
                                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -571,7 +571,7 @@
                                                 <RowDefinition />
                                             </Grid.RowDefinitions>
                                             <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}">
-                                                <Run Text="{x:Bind lang:Lang.ImaginariumTheaterPage_WondrousBoon}" />
+                                                <Run Text="{x:Bind lang:Lang.ImaginariumTheaterPage_WondrousBoon, Mode=OneTime}" />
                                                 <Run Text="" />
                                                 <Run Text="x" />
                                                 <Run Text="{x:Bind Buffs.Count}" />
@@ -615,7 +615,7 @@
                                                 <RowDefinition />
                                             </Grid.RowDefinitions>
                                             <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}">
-                                                <Run Text="{x:Bind lang:Lang.ImaginariumTheaterPage_MysteryCache}" />
+                                                <Run Text="{x:Bind lang:Lang.ImaginariumTheaterPage_MysteryCache, Mode=OneTime}" />
                                                 <Run Text="" />
                                                 <Run Text="x" />
                                                 <Run Text="{x:Bind ChoiceCards.Count}" />

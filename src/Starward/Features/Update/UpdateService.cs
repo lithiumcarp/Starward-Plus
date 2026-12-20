@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using NuGet.Versioning;
 using Polly;
 using Polly.Retry;
@@ -75,6 +75,7 @@ internal class UpdateService
 
     public async Task<ReleaseInfoDetail?> CheckUpdateAsync(bool disableIgnore = false)
     {
+        if (PlusIdentity.ManualLauncherUpdates) return null;
         _ = NuGetVersion.TryParse(AppConfig.AppVersion, out var currentVersion);
         _ = NuGetVersion.TryParse(AppConfig.IgnoreVersion, out var ignoreVersion);
 #if DEBUG
@@ -98,6 +99,7 @@ internal class UpdateService
 
     public async Task<ReleaseInfoDetail> GetLatestVersionAsync(CancellationToken cancellation = default)
     {
+        if (PlusIdentity.ManualLauncherUpdates) throw new NotSupportedException("Starward Plus uses manual installer upgrades.");
 #if DEBUG
         return await _releaseClient.GetLatestReleaseInfoDetailAsync(AppConfig.EnablePreviewRelease, AppConfig.AppVersion, RuntimeInformation.ProcessArchitecture, InstallType.Portable);
 #else
@@ -109,6 +111,12 @@ internal class UpdateService
 
     public async Task StartUpdateAsync(ReleaseInfoDetail release)
     {
+        if (PlusIdentity.ManualLauncherUpdates)
+        {
+            State = UpdateState.NotSupport;
+            ErrorMessage = "Starward Plus uses manual installer upgrades.";
+            return;
+        }
         if (_isUpdating || UpdateFinished)
         {
             State = UpdateFinished ? UpdateState.Finish : State;

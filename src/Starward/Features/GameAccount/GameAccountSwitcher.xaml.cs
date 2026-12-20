@@ -1,3 +1,4 @@
+using Starward.Helpers;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -122,7 +123,7 @@ public sealed partial class GameAccountSwitcher : UserControl
                         DefaultButton = ContentDialogButton.Primary,
                         XamlRoot = this.XamlRoot,
                     };
-                    if (await dialog.ShowAsync() is ContentDialogResult.Primary)
+                    if (await dialog.ShowWithMotionAsync() is ContentDialogResult.Primary)
                     {
                         GameAccountList.Remove(lacc);
                         _gameAccountService.DeleteGameAccount(lacc);

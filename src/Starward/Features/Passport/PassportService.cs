@@ -106,7 +106,7 @@ internal class PassportService
             return null;
         }
         var model = info.ToModel();
-        model.Stoken = DecryptStoken(info.Stoken);
+        model.Stoken = ReadCredential(info);
         var result = await _passportClient.CreateAuthTicketAsync(model, gameId.Id, cancellation);
         return result.Ticket;
     }
@@ -175,7 +175,7 @@ internal class PassportService
             }
             try
             {
-                model.Stoken = DecryptStoken(item.Stoken);
+                model.Stoken = ReadCredential(item);
             }
             catch
             {
@@ -202,7 +202,7 @@ internal class PassportService
             }
             try
             {
-                model.Stoken = DecryptStoken(item.Stoken);
+                model.Stoken = ReadCredential(item);
             }
             catch (Exception)
             {
@@ -230,7 +230,7 @@ internal class PassportService
         }
         try
         {
-            model.Stoken = DecryptStoken(info.Stoken);
+            model.Stoken = ReadCredential(info);
         }
         catch (Exception)
         {
@@ -248,7 +248,8 @@ internal class PassportService
             return;
         }
         var encryptedInfo = EncryptedPassportUserInfo.FromModel(model);
-        encryptedInfo.Stoken = EncryptStoken(model.Stoken);
+        encryptedInfo.Stoken = UserCredentialProtection.Protect(model.Stoken);
+        encryptedInfo.SecretType = 1;
         using var dapper = DatabaseService.CreateConnection();
         dapper.Execute("""
             INSERT OR REPLACE INTO PassportUserInfo (Region, Aid, Mid, Stoken, SecretType, Nickname, AvatarUrl, Pendant)
@@ -278,6 +279,22 @@ internal class PassportService
         string guid = Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography", "MachineGuid", null) as string ?? Environment.MachineName;
         Span<byte> salt = SHA256.HashData(Encoding.UTF8.GetBytes(guid)).AsSpan()[..12];
         return Rfc2898DeriveBytes.Pbkdf2(guid, salt, 1000, HashAlgorithmName.SHA256, 32);
+    }
+
+    private static string ReadCredential(EncryptedPassportUserInfo info)
+    {
+        if (info.SecretType == 1) return UserCredentialProtection.Unprotect(info.Stoken);
+        if (info.SecretType != 0) throw new CryptographicException("Unsupported credential format.");
+        string token = DecryptStoken(info.Stoken);
+        try
+        {
+            byte[] encrypted = UserCredentialProtection.Protect(token);
+            using var connection = DatabaseService.CreateConnection();
+            connection.Execute("UPDATE PassportUserInfo SET Stoken=@encrypted, SecretType=1 WHERE Region=@Region AND Aid=@Aid AND SecretType=0 AND Stoken=@Stoken;",
+                new { encrypted, info.Region, info.Aid, info.Stoken });
+        }
+        catch { System.Diagnostics.Debug.WriteLine("Passport credential migration deferred."); }
+        return token;
     }
 
 

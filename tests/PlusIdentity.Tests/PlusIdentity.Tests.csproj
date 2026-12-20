@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Starward/PlusIdentity.cs" Link="PlusIdentity.cs" />
+    <Compile Include="../../src/Starward/StorageLocation.cs" Link="StorageLocation.cs" />
+    <Compile Include="../../src/Starward/Features/Update/LogUploadClient.cs" Link="LogUploadClient.cs" />
+    <Compile Include="../../src/Starward/Features/Update/LogUploadRequestBase.cs" Link="LogUploadRequestBase.cs" />
+  </ItemGroup>
+</Project>

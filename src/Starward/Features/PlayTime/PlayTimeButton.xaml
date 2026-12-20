@@ -23,10 +23,13 @@
             <StackPanel Margin="4,2,4,0"
                         Orientation="Horizontal"
                         Spacing="8">
-                <FontIcon FontSize="20"
+                <Grid VerticalAlignment="Center"><FontIcon x:Name="ClockIcon" FontSize="20"
                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                           Glyph="&#xE823;" />
-                <TextBlock FontWeight="SemiBold"
+                    <Ellipse x:Name="StatusDot" Width="8" Height="8" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-2,-1" Visibility="Collapsed"/>
+                </Grid>
+                <TextBlock x:Name="DurationText" Margin="0,0,0,2" FontSize="14" FontWeight="SemiBold"
+                           VerticalAlignment="Center" TextLineBounds="Tight"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                            Text="{x:Bind local:PlayTimeButton.TimeSpanToString(PlayTimeTotal)}" />
             </StackPanel>

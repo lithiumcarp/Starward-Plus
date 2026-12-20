@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
@@ -42,20 +42,27 @@ public sealed partial class GameLauncherPage : PageBase
 
 
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _dispatchTimer;
+    private GamePageEntrance? _entrance;
 
 
     public GameLauncherPage()
     {
         this.InitializeComponent();
+        _entrance = new GamePageEntrance(GameInfoHost, GameActionsHost);
         _dispatchTimer = DispatcherQueue.CreateTimer();
         _dispatchTimer.Interval = TimeSpan.FromMilliseconds(100);
-        _dispatchTimer.Tick += UpdateGameInstallTaskProgress;
+
     }
 
 
 
     protected override void OnLoaded()
     {
+        _dispatchTimer.Tick += UpdateGameInstallTaskProgress;
+        RuntimeBudget.Changed += ApplyBudget;
+        ApplyBudget();
+        _entrance ??= new GamePageEntrance(GameInfoHost, GameActionsHost);
+        _entrance.Play();
         InitializeGameFeature();
         CheckGameVersion();
         UpdateGameInstallTask();
@@ -71,12 +78,19 @@ public sealed partial class GameLauncherPage : PageBase
 
     protected override void OnUnloaded()
     {
+        _entrance?.Dispose(); _entrance = null;
         WeakReferenceMessenger.Default.UnregisterAll(this);
+        RuntimeBudget.Changed -= ApplyBudget;
         _dispatchTimer.Tick -= UpdateGameInstallTaskProgress;
         _dispatchTimer.Stop();
     }
 
 
+
+    private void ApplyBudget()
+    {
+        _dispatchTimer.Interval = TimeSpan.FromMilliseconds(RuntimeBudget.Reduced ? 1000 : 100);
+    }
 
     private void InitializeGameFeature()
     {
@@ -92,6 +106,8 @@ public sealed partial class GameLauncherPage : PageBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(InstalledLocateGameEnabled))]
     public partial GameState GameState { get; set; }
+    public bool CheckingGame { get; set => SetProperty(ref field, value); }
+    public bool PreparingGame { get; set => SetProperty(ref field, value); }
 
 
 
@@ -263,10 +279,13 @@ public sealed partial class GameLauncherPage : PageBase
 
     private async void CheckGameVersion()
     {
+        CancellationTokenSource? check = null;
         try
         {
             _checkGameVersionTokenSource?.Cancel();
             _checkGameVersionTokenSource = CancellationTokenSource.CreateLinkedTokenSource(UnloadCancellationToken);
+            check = _checkGameVersionTokenSource;
+            CheckingGame = true;
             CancellationToken cancellation = _checkGameVersionTokenSource.Token;
 
             GameInstallPath = GameLauncherService.GetGameInstallPath(CurrentGameId, out bool storageRemoved);
@@ -354,6 +373,7 @@ public sealed partial class GameLauncherPage : PageBase
         {
             _logger.LogError(ex, "Check game version");
         }
+        finally { if (ReferenceEquals(check, _checkGameVersionTokenSource)) CheckingGame = false; }
     }
 
 
@@ -424,7 +444,7 @@ public sealed partial class GameLauncherPage : PageBase
     {
         if (DXConfig is not null)
         {
-            await new DX12IntroDialog { GameDXConfig = DXConfig, XamlRoot = this.XamlRoot }.ShowAsync();
+            await new DX12IntroDialog { GameDXConfig = DXConfig, XamlRoot = this.XamlRoot }.ShowWithMotionAsync(CurrentGameBiz);
         }
     }
 
@@ -526,6 +546,10 @@ public sealed partial class GameLauncherPage : PageBase
             processTimer?.Start();
             RunningGameInfo = $"{newValue.ProcessName}.exe ({newValue.Id})";
             RunningGameService.AddRuninngGame(CurrentGameBiz, newValue);
+            if (CurrentGameBiz.Game is GameBiz.hyg)
+            {
+                GameLauncherService.FreePlanetClipCursor();
+            }
         }
         else
         {
@@ -573,7 +597,14 @@ public sealed partial class GameLauncherPage : PageBase
                 }
                 else
                 {
-                    DispatcherQueue?.TryEnqueue(() => RunningGameTime = TimeSpanToString(DateTime.Now - GameProcess.StartTime));
+                    if (!RuntimeBudget.Reduced && GameProcess is { } current)
+                    {
+                        var started = current.StartTime;
+                        DispatcherQueue?.TryEnqueue(() =>
+                        {
+                            if (ReferenceEquals(current, GameProcess)) RunningGameTime = TimeSpanToString(DateTime.Now - started);
+                        });
+                    }
                 }
             }
         }
@@ -592,6 +623,7 @@ public sealed partial class GameLauncherPage : PageBase
     {
         try
         {
+            PreparingGame = true;
             var process = await _gameLauncherService.StartGameAsync(CurrentGameId, cancellation: UnloadCancellationToken);
             if (process is not null)
             {
@@ -610,6 +642,7 @@ public sealed partial class GameLauncherPage : PageBase
             _logger.LogError(ex, "Start game");
             InAppToast.MainWindow?.Error(ex);
         }
+        finally { PreparingGame = false; }
     }
 
 
@@ -626,7 +659,7 @@ public sealed partial class GameLauncherPage : PageBase
         {
             if (_gameInstallTask is null)
             {
-                await new InstallGameDialog { CurrentGameId = CurrentGameId, XamlRoot = this.XamlRoot, }.ShowAsync();
+                await new InstallGameDialog { CurrentGameId = CurrentGameId, XamlRoot = this.XamlRoot, }.ShowWithMotionAsync(CurrentGameBiz);
             }
             else
             {
@@ -672,7 +705,7 @@ public sealed partial class GameLauncherPage : PageBase
         {
             if (_gameInstallTask is null)
             {
-                await new PreDownloadDialog { CurrentGameId = this.CurrentGameId, XamlRoot = this.XamlRoot }.ShowAsync();
+                await new PreDownloadDialog { CurrentGameId = this.CurrentGameId, XamlRoot = this.XamlRoot }.ShowWithMotionAsync(CurrentGameBiz);
             }
             else if (_gameInstallTask.Operation is GameInstallOperation.Predownload)
             {
@@ -956,7 +989,7 @@ public sealed partial class GameLauncherPage : PageBase
     [RelayCommand]
     private async Task OpenGameLauncherSettingDialogAsync()
     {
-        await new GameLauncherSettingDialog { CurrentGameId = this.CurrentGameId, XamlRoot = this.XamlRoot }.ShowAsync();
+        await new GameLauncherSettingDialog { CurrentGameId = this.CurrentGameId, XamlRoot = this.XamlRoot }.ShowWithMotionAsync(CurrentGameBiz);
     }
 
 

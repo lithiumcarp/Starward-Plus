@@ -48,6 +48,8 @@ public sealed partial class PlayTimeStatsDialog : ContentDialog
     {
         try
         {
+            CurrentGameBiz = PlayTimeStatsService.Canonical(CurrentGameBiz);
+            _month = CurrentMonth;
             int dayStartHour = AppConfig.PlayTimeDayStartHour;
             if (dayStartHour > 23 || dayStartHour < -23)
             {
@@ -70,6 +72,7 @@ public sealed partial class PlayTimeStatsDialog : ContentDialog
     {
         AppConfig.PlayTimeDayStartHour = ComboBox_DayStartsAt.SelectedIndex - 23;
         LoadPlayTimeStats();
+        RenderSection();
     }
 
 
@@ -214,6 +217,7 @@ public sealed partial class PlayTimeStatsDialog : ContentDialog
                 {
                     dayStartHour = 0;
                 }
+                dayStartHour = -dayStartHour;
                 DateTime startTime = DateTimeOffset.FromUnixTimeMilliseconds(session.StartTime)
                                                    .ToLocalTime().DateTime
                                                    .AddHours(dayStartHour);
@@ -225,8 +229,9 @@ public sealed partial class PlayTimeStatsDialog : ContentDialog
                 for (DateTime day = startTime.Date; day <= endTime.Date; day = day.AddDays(1))
                 {
                     DateTimeOffset dayStart = day == startTime.Date ? startTime : day;
-                    DateTimeOffset dayEnd = day == endTime.Date ? endTime : day.AddDays(1).AddTicks(-1);
+                    DateTimeOffset dayEnd = day == endTime.Date ? endTime : day.AddDays(1);
                     var duration = (long)(dayEnd - dayStart).TotalMilliseconds;
+                    if (duration <= 0) continue;
                     var dateOnly = DateOnly.FromDateTime(day);
                     timePerDay[dateOnly] = timePerDay.GetValueOrDefault(dateOnly) + duration;
                 }
@@ -370,7 +375,7 @@ public sealed partial class PlayTimeStatsDialog : ContentDialog
     private void BuildBarChart()
     {
         int range = Segmented_BarRange.SelectedIndex;
-        var today = DateTime.Today;
+        var today = DateTime.Now.AddHours(-Offset).Date;
         if (range == 1)
         {
             // 最近 12 个自然周（周一 ～ 周日为一周）：以今天所在的周为最后一周，往前共 12 组
@@ -461,7 +466,7 @@ public sealed partial class PlayTimeStatsDialog : ContentDialog
     private void BuildHeatmap()
     {
         // 最近一年，52个自然周
-        var today = DateTime.Today;
+        var today = DateTime.Now.AddHours(-Offset).Date;
         // 先回溯到本周周一（周一 = 0），再往前 51 周，保证首日一定是周一。
         // 注意不能用 ((int)DayOfWeek - 1) % 6：C# 取余保留被除数符号，周日会得到 -1 而反向偏移一天。
         int sinceMonday = ((int)today.DayOfWeek + 6) % 7;

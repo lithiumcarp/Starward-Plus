@@ -63,6 +63,9 @@ BenchmarkDotNet.Artifacts/
 project.lock.json
 project.fragment.lock.json
 artifacts/
+# Personal font assets are acquired separately; never publish in source history.
+src/Starward/Assets/Font/Game/
+.test-cli/
 
 # ASP.NET Scaffolding
 ScaffoldingReadMe.txt
@@ -400,3 +403,7 @@ FodyWeavers.xsd
 # JetBrains Rider
 *.sln.iml
 .idea/
+
+# Plus local builds and isolated diagnostic artifacts
+.build/
+artifacts/

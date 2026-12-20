@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Windowing;
@@ -57,7 +57,7 @@ public sealed partial class HypLoginWindow : WindowBase
     {
         try
         {
-            Title = "Starward HYP Login";
+            Title = "Starward Plus HYP Login";
             AppWindow.TitleBar.ExtendsContentIntoTitleBar = true;
             AppWindow.TitleBar.IconShowOptions = IconShowOptions.ShowIconAndSystemMenu;
             AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
@@ -186,7 +186,7 @@ public sealed partial class HypLoginWindow : WindowBase
             query.Add(new("language", LanguageUtil.FilterLanguage(CultureInfo.CurrentUICulture.Name)));
         }
 
-        query.Add(new("schema", "starward-hyp-login"));
+        query.Add(new("schema", PlusIdentity.LoginProtocol));
         query.Add(new("deviceId", deviceFpService.GetDeviceId()));
         query.Add(new("deviceFp", deviceFpService.GetDeviceFp()));
         query.Add(new("deviceName", Environment.MachineName));
@@ -529,7 +529,7 @@ public sealed partial class HypLoginWindow : WindowBase
 
     private void HandleThirdPartyLoginMessage(object sender, HypThirdPartyLoginMessage m)
     {
-        if (m.Url.StartsWith("starward-hyp-login://thirdLogin"))
+        if (m.Url.StartsWith(PlusIdentity.LoginProtocol + "://thirdLogin"))
         {
             DispatcherQueue.TryEnqueue(() =>
             {

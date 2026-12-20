@@ -9,10 +9,10 @@ internal static class HotkeyManager
 {
 
 
-    public static HotkeyInfo ShowMainWindow { get; private set; } = new HotkeyInfo(nameof(AppConfig.ShowMainWindowHotkey), 44444, User32.HotKeyModifiers.MOD_ALT, User32.VK.VK_S);
+    public static HotkeyInfo ShowMainWindow { get; private set; } = new HotkeyInfo(nameof(AppConfig.ShowMainWindowHotkey), 44444, User32.HotKeyModifiers.MOD_NONE, 0);
 
 
-    public static HotkeyInfo ScreenshotCapture { get; private set; } = new HotkeyInfo(nameof(AppConfig.ScreenshotCaptureHotkey), 44445, User32.HotKeyModifiers.MOD_ALT, User32.VK.VK_D);
+    public static HotkeyInfo ScreenshotCapture { get; private set; } = new HotkeyInfo(nameof(AppConfig.ScreenshotCaptureHotkey), 44445, User32.HotKeyModifiers.MOD_NONE, 0);
 
 
 
@@ -29,11 +29,8 @@ internal static class HotkeyManager
                 var mk = GetModifiersKey(hotkey);
                 if (mk.HasValue)
                 {
-                    if (HotkeyInput.IsHotkeyAvaliable((uint)mk.Value.Modifiers, (uint)mk.Value.Key))
-                    {
-                        modifiers = mk.Value.Modifiers;
-                        key = mk.Value.Key;
-                    }
+                    modifiers = mk.Value.Modifiers;
+                    key = mk.Value.Key;
                 }
                 else
                 {
@@ -78,8 +75,8 @@ internal static class HotkeyManager
             {
                 return Win32Error.ERROR_SUCCESS;
             }
-            User32.RegisterHotKey(hwnd, id, modifiers | User32.HotKeyModifiers.MOD_NOREPEAT, (uint)key);
-            Win32Error error = Kernel32.GetLastError();
+            Win32Error error = User32.RegisterHotKey(hwnd, id, modifiers | User32.HotKeyModifiers.MOD_NOREPEAT, (uint)key)
+                ? Win32Error.ERROR_SUCCESS : Kernel32.GetLastError();
             if (error.Succeeded && (info.Modifiers != modifiers || info.Key != key))
             {
                 AppConfig.SetValue($"{(uint)modifiers}+{(uint)key}", info.ConfigSetting);

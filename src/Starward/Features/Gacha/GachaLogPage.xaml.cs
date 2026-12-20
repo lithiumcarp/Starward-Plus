@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
@@ -732,7 +732,7 @@ public sealed partial class GachaLogPage : PageBase
             XamlRoot = this.XamlRoot,
         };
         comboBox.SelectionChanged += (_, _) => dialog.IsPrimaryButtonEnabled = comboBox.SelectedItem is not null;
-        if (await dialog.ShowAsync() is not ContentDialogResult.Primary)
+        if (await ShowGameDialogAsync(dialog) is not ContentDialogResult.Primary)
         {
             return null;
         }
@@ -778,7 +778,7 @@ public sealed partial class GachaLogPage : PageBase
                 DefaultButton = ContentDialogButton.Primary,
                 XamlRoot = this.XamlRoot,
             };
-            var result = await dialog.ShowAsync();
+            var result = await ShowGameDialogAsync(dialog);
             if (result == ContentDialogResult.Primary)
             {
                 var url = textbox.Text;
@@ -898,7 +898,7 @@ public sealed partial class GachaLogPage : PageBase
                 DefaultButton = ContentDialogButton.Secondary,
                 XamlRoot = this.XamlRoot,
             };
-            var result = await dialog.ShowAsync();
+            var result = await ShowGameDialogAsync(dialog);
             if (result == ContentDialogResult.Primary)
             {
                 var count = _gachaLogService.DeleteUid(uid.Value);
@@ -927,7 +927,7 @@ public sealed partial class GachaLogPage : PageBase
                 DefaultUid = this.SelectUid,
                 XamlRoot = this.XamlRoot,
             };
-            var result = await dialog.ShowAsync();
+            var result = await ShowGameDialogAsync(dialog);
             if (dialog.Deleted)
             {
                 UpdateGachaTypeStats(dialog.SelectUid);
@@ -1059,7 +1059,7 @@ public sealed partial class GachaLogPage : PageBase
             DefaultButton = ContentDialogButton.Secondary,
             XamlRoot = this.XamlRoot,
         };
-        return await dialog.ShowAsync() is ContentDialogResult.Primary;
+        return await ShowGameDialogAsync(dialog) is ContentDialogResult.Primary;
     }
 
 

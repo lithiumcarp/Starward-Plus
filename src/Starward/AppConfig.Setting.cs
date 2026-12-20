@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using Starward.Core;
 using Starward.Core.HoYoPlay;
 using Starward.Features.Database;
@@ -8,6 +8,8 @@ using System;
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Threading;
+using Starward.Helpers;
 
 namespace Starward;
 
@@ -184,7 +186,7 @@ public static partial class AppConfig
     public static string? ShowMainWindowHotkey
     {
         // Alt + S
-        get => GetValue("1+83");
+        get => GetValue<string>();
         set => SetValue(value);
     }
 
@@ -194,7 +196,7 @@ public static partial class AppConfig
     public static string? ScreenshotCaptureHotkey
     {
         // Alt + D
-        get => GetValue("1+68");
+        get => GetValue<string>();
         set => SetValue(value);
     }
 
@@ -306,6 +308,12 @@ public static partial class AppConfig
     public static string? AndroidDeviceInfo
     {
         get => GetValue<string>();
+        set => SetValue(value);
+    }
+
+    public static bool FreePlanetClipCursor
+    {
+        get => GetValue(false);
         set => SetValue(value);
     }
 
@@ -754,7 +762,9 @@ public static partial class AppConfig
     #region Setting Method
 
 
-    private static ConcurrentDictionary<string, string?> _settingCache = new();
+    private static readonly ConcurrentDictionary<(string Key, string GameId), string?> _settingCache = new();
+    private static readonly object SettingLock = new();
+    private static long _lastSaveWarning;
 
 
     public static T? GetValue<T>(T? defaultValue = default, [CallerMemberName] string? key = null)
@@ -775,15 +785,21 @@ public static partial class AppConfig
         }
         try
         {
-            string cacheKey = $"{key}{gameId}";
+            var cacheKey = (key, gameId);
             if (_settingCache.TryGetValue(cacheKey, out string? value))
             {
                 return ConvertFromString(value, defaultValue);
             }
-            using var dapper = DatabaseService.CreateConnection();
-            value = dapper.QueryFirstOrDefault<string>("SELECT Value FROM Setting WHERE Key=@key AND GameId=@gameId LIMIT 1;", new { key, gameId });
-            _settingCache[cacheKey] = value;
-            return ConvertFromString(value, defaultValue);
+            lock (SettingLock)
+            {
+                if (!_settingCache.TryGetValue(cacheKey, out value))
+                {
+                    using var dapper = DatabaseService.CreateConnection();
+                    value = dapper.QueryFirstOrDefault<string>("SELECT Value FROM Setting WHERE Key=@key AND GameId=@gameId LIMIT 1;", new { key, gameId });
+                    _settingCache[cacheKey] = value;
+                }
+                return ConvertFromString(value, defaultValue);
+            }
         }
         catch
         {
@@ -814,28 +830,39 @@ public static partial class AppConfig
 
 
     public static void SetValue<T>(T? value, string? key, string gameId)
+        => TrySetValue(value, key, gameId);
+
+    public static bool TrySetValue<T>(T? value, string? key, string gameId = "")
     {
         if (string.IsNullOrWhiteSpace(key))
         {
-            return;
+            return false;
         }
         if (string.IsNullOrWhiteSpace(UserDataFolder))
         {
-            return;
+            return false;
         }
         try
         {
-            string cacheKey = $"{key}{gameId}";
+            var cacheKey = (key, gameId);
             string? val = value?.ToString();
-            if (_settingCache.TryGetValue(cacheKey, out string? cacheValue) && cacheValue == val)
+            lock (SettingLock)
             {
-                return;
+                if (_settingCache.TryGetValue(cacheKey, out string? cacheValue) && cacheValue == val) return true;
+                using var dapper = DatabaseService.CreateConnection();
+                dapper.Execute("INSERT OR REPLACE INTO Setting (Key, GameId, Value) VALUES (@key, @gameId, @val);", new { key, gameId, val });
+                _settingCache[cacheKey] = val;
             }
-            _settingCache[cacheKey] = val;
-            using var dapper = DatabaseService.CreateConnection();
-            dapper.Execute("INSERT OR REPLACE INTO Setting (Key, GameId, Value) VALUES (@key, @gameId, @val);", new { key, gameId, val });
+            return true;
         }
-        catch { }
+        catch
+        {
+            long now = Environment.TickCount64;
+            long last = Interlocked.Read(ref _lastSaveWarning);
+            if (now - last >= 10000 && Interlocked.CompareExchange(ref _lastSaveWarning, now, last) == last)
+                MainView.Current?.DispatcherQueue.TryEnqueue(() => InAppToast.MainWindow?.Warning("设置未保存", "请检查磁盘空间和数据目录权限后重试。"));
+            return false;
+        }
     }
 
 
@@ -845,6 +872,7 @@ public static partial class AppConfig
         {
             using var dapper = DatabaseService.CreateConnection();
             dapper.Execute("DELETE FROM Setting WHERE TRUE;");
+            ClearCache();
         }
         catch { }
     }

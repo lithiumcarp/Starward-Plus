@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using Microsoft.Data.Sqlite;
 using SharpSevenZip;
 using System;
@@ -11,6 +11,8 @@ using System.IO.Hashing;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
+using Starward.Setup.Core;
+using Microsoft.Extensions.Logging;
 
 namespace Starward.Features.Database;
 
@@ -51,6 +53,8 @@ internal static class DatabaseService
 
     public static void SetDatabase(string folder)
     {
+        if (!Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar).Equals(Path.GetFullPath(PlusIdentity.Paths.UserData).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Starward Plus database must stay in its own UserData directory.");
         if (Directory.Exists(folder))
         {
             _databasePath = Path.GetFullPath(Path.Combine(folder, "StarwardDatabase.db"));
@@ -72,15 +76,22 @@ internal static class DatabaseService
         lock (_lock)
         {
             using var con = CreateConnection();
-            int version = con.QueryFirstOrDefault<int>("PRAGMA USER_VERSION;");
-            if (version == 0)
-            {
-                con.Execute("PRAGMA JOURNAL_MODE = WAL;");
-            }
-            foreach (var sql in DatabaseSqls.Skip(version))
-            {
-                con.Execute(sql);
-            }
+            InitializeSchema(con, useWal: true);
+        }
+    }
+
+    internal static int SchemaVersion => DatabaseSqls.Count;
+
+    internal static void InitializeSchema(SqliteConnection con, bool useWal)
+    {
+        int version = con.QueryFirstOrDefault<int>("PRAGMA USER_VERSION;");
+        if (version == 0 && useWal)
+        {
+            con.Execute("PRAGMA JOURNAL_MODE = WAL;");
+        }
+        foreach (var sql in DatabaseSqls.Skip(version))
+        {
+            con.Execute(sql);
         }
     }
 
@@ -88,11 +99,37 @@ internal static class DatabaseService
 
     public static void BackupDatabase(string file)
     {
-        using var backupCon = new SqliteConnection($"DataSource={file}; Pooling=False;");
-        backupCon.Open();
-        using var con = CreateConnection();
-        con.Execute("VACUUM;", commandType: CommandType.Text);
-        con.BackupDatabase(backupCon);
+        string target = Path.GetFullPath(file);
+        if (string.Equals(GamePathBoundary.ResolveLinks(target), GamePathBoundary.ResolveLinks(_databasePath), StringComparison.OrdinalIgnoreCase))
+            throw new IOException("备份位置不能是正在使用的数据库。");
+        // Keep the snapshot beside its target for atomic replacement. SQLite appends
+        // a journal suffix, so don't duplicate the entire archive name in the temp path.
+        string temporary = Path.Combine(Path.GetDirectoryName(target)!, Guid.NewGuid().ToString("N") + ".tmp");
+        try
+        {
+            using (var backupCon = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = temporary, Pooling = false }.ToString()))
+            {
+                backupCon.Open();
+                using var con = CreateConnection();
+                con.BackupDatabase(backupCon);
+                if (backupCon.QuerySingle<string>("PRAGMA quick_check;") != "ok")
+                    throw new InvalidDataException("备份数据库完整性检查失败。");
+            }
+            File.Move(temporary, target, true);
+        }
+        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+    }
+
+    internal static int TrimExpiredCache()
+    {
+        try
+        {
+            using var con = CreateConnection();
+            con.Execute("PRAGMA busy_timeout=1000;");
+            return con.Execute("DELETE FROM CacheEntry WHERE Key IN (SELECT Key FROM CacheEntry WHERE ExpireTime <= @now LIMIT 500);",
+                new { now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
+        }
+        catch (Exception ex) { Debug.WriteLine(ex); return 0; }
     }
 
 
@@ -105,7 +142,7 @@ internal static class DatabaseService
             return;
 #endif
 #pragma warning disable CS0162 // 检测到无法访问的代码
-            string folder = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Starward\DatabaseBackup");
+            string folder = PlusIdentity.Paths.Backups;
 #pragma warning restore CS0162 // 检测到无法访问的代码
             Directory.CreateDirectory(folder);
             string hash = Convert.ToHexStringLower(XxHash3.Hash(MemoryMarshal.AsBytes(AppConfig.UserDataFolder.AsSpan())));
@@ -143,7 +180,7 @@ internal static class DatabaseService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine(ex);
+            AppConfig.GetService<ILoggerFactory>().CreateLogger("Starward.Database.Backup").LogError(ex, "Automatic database backup failed; the previous archive was retained.");
         }
     }
 

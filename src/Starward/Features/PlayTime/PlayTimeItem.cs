@@ -44,6 +44,9 @@ public class PlayTimeStats
     public bool Interruption { get; set; }
 
     public int Type { get; set; }
+
+    public long Id { get; set; }
+    public bool Manual => Pid == -120 && Type == 120;
 }
 
 

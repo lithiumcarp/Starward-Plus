@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <ContentDialog x:Class="Starward.Features.PlayTime.PlayTimeStatsDialog"
                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -36,7 +36,7 @@
                     Spacing="8">
             <TextBlock FontSize="20"
                        FontWeight="Bold"
-                       Text="{x:Bind lang:Lang.PlayTimeStatsDialog_PlaytimeStatistics}" />
+                       Text="{x:Bind lang:Lang.PlayTimeStatsDialog_PlaytimeStatistics, Mode=OneTime}" />
             <Button Padding="4"
                     VerticalAlignment="Top"
                     Style="{ThemeResource DateTimePickerFlyoutButtonStyle}">
@@ -49,7 +49,7 @@
                                    FontSize="12"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                    IsTextScaleFactorEnabled="False"
-                                   Text="{x:Bind lang:Lang.PlayTimeStatsDialog_StatsTip}"
+                                   Text="{x:Bind lang:Lang.PlayTimeStatsDialog_StatsTip, Mode=OneTime}"
                                    TextWrapping="Wrap" />
                     </Flyout>
                 </Button.Flyout>
@@ -59,7 +59,7 @@
                        VerticalAlignment="Center"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                        IsTextScaleFactorEnabled="False"
-                       Text="{x:Bind lang:Lang.PlayTimeStatsDialog_DayStartsAt}" />
+                       Text="{x:Bind lang:Lang.PlayTimeStatsDialog_DayStartsAt, Mode=OneTime}" />
             <Button Padding="4"
                     VerticalAlignment="Top"
                     Style="{ThemeResource DateTimePickerFlyoutButtonStyle}">
@@ -72,7 +72,7 @@
                                    FontSize="12"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                    IsTextScaleFactorEnabled="False"
-                                   Text="{x:Bind lang:Lang.PlayTimeStatsDialog_SetTheOffsetRelativeToTheLocalTimeZoneToAlignTheServerTime}"
+                                   Text="{x:Bind lang:Lang.PlayTimeStatsDialog_SetTheOffsetRelativeToTheLocalTimeZoneToAlignTheServerTime, Mode=OneTime}"
                                    TextWrapping="Wrap" />
                     </Flyout>
                 </Button.Flyout>
@@ -139,6 +139,11 @@
                     Orientation="Horizontal"
                     Spacing="8">
 
+            <ComboBox x:Name="Section" SelectedIndex="0" Width="142" CornerRadius="10" AutomationProperties.Name="时长栏目" SelectionChanged="SectionChanged">
+                <ComboBoxItem Content="统计概览"/>
+                <ComboBoxItem Content="游玩记录"/>
+                <ComboBoxItem Content="月度报告"/>
+            </ComboBox>
             <!--  Close Button  -->
             <Button Width="32"
                     Height="32"
@@ -156,7 +161,19 @@
         </StackPanel>
 
 
-        <StackPanel Grid.Row="1" Margin="24,12,24,24">
+        <Grid x:Name="Journal" Grid.Row="1" Margin="24,16,24,24" Visibility="Collapsed" RowSpacing="14">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button Content="‹" Click="PreviousMonth" AutomationProperties.Name="上个月"/>
+                <TextBlock x:Name="Period" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="17"/>
+                <Button Content="›" x:Name="Next" Click="NextMonth" AutomationProperties.Name="下个月"/>
+                <CalendarDatePicker x:Name="Filter" PlaceholderText="筛选日期" DateChanged="FilterChanged"/>
+                <Button x:Name="Clear" Content="整月" Click="ClearFilter"/>
+                <Button x:Name="Add" Content="＋  补录时长" Click="AddRecord" CornerRadius="10"/>
+            </StackPanel>
+            <ScrollViewer Grid.Row="1"><StackPanel x:Name="Records" Spacing="8" Margin="0,0,14,0"/></ScrollViewer>
+        </Grid>
+        <StackPanel x:Name="Summary" Grid.Row="1" Margin="24,12,24,24">
 
             <!--  Stat Cards  -->
             <ItemsRepeater ItemsSource="{x:Bind StatCards}">
@@ -216,16 +233,16 @@
                                    BorderThickness="0"
                                    SelectionChanged="Segmented_BarRange_SelectionChanged">
                         <cwc:SegmentedItem MinWidth="60"
-                                           Content="{x:Bind lang:Lang.PlayTimeStatsDialog_Last15Days}"
+                                           Content="{x:Bind lang:Lang.PlayTimeStatsDialog_Last15Days, Mode=OneTime}"
                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                                            IsSelected="True"
                                            IsTextScaleFactorEnabled="False" />
                         <cwc:SegmentedItem MinWidth="60"
-                                           Content="{x:Bind lang:Lang.PlayTimeStatsDialog_Last12Weeks}"
+                                           Content="{x:Bind lang:Lang.PlayTimeStatsDialog_Last12Weeks, Mode=OneTime}"
                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                                            IsTextScaleFactorEnabled="False" />
                         <cwc:SegmentedItem MinWidth="60"
-                                           Content="{x:Bind lang:Lang.PlayTimeStatsDialog_Last12Months}"
+                                           Content="{x:Bind lang:Lang.PlayTimeStatsDialog_Last12Months, Mode=OneTime}"
                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                                            IsTextScaleFactorEnabled="False" />
                     </cwc:Segmented>
@@ -237,7 +254,7 @@
                     <TextBlock FontSize="12"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                IsTextScaleFactorEnabled="False"
-                               Text="{x:Bind lang:Lang.PlayTimeStatsDialog_Total}" />
+                               Text="{x:Bind lang:Lang.PlayTimeStatsDialog_Total, Mode=OneTime}" />
                     <TextBlock FontSize="12"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                IsTextScaleFactorEnabled="False"

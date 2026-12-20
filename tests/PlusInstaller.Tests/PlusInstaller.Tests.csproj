@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../installer/Frontend/EngineProtocol.cs" Link="EngineProtocol.cs" />
+    <Compile Include="../../installer/Frontend/EngineSession.cs" Link="EngineSession.cs" />
+    <Compile Include="../../src/Starward/Features/Migration/ImportSummary.cs" Link="ImportSummary.cs" />
+    <EmbeddedResource Include="$(BackendPath)" LogicalName="Installer.Engine" Condition="Exists('$(BackendPath)')" />
+    <AssemblyMetadata Include="EngineSHA256" Value="$(BackendSHA256)" />
+  </ItemGroup>
+</Project>

@@ -44,7 +44,7 @@
             <TextBlock HorizontalAlignment="Center"
                        FontSize="16"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                       Text="{x:Bind lang:Lang.HoyolabToolboxPage_NoData}" />
+                       Text="{x:Bind lang:Lang.HoyolabToolboxPage_NoData, Mode=OneTime}" />
         </StackPanel>
 
         <StackPanel Margin="0,24,0,0"
@@ -60,7 +60,7 @@
                             Orientation="Horizontal"
                             Spacing="8">
                     <FontIcon FontSize="16" Glyph="&#xE72C;" />
-                    <TextBlock Text="{x:Bind lang:Lang.Common_Refresh}" />
+                    <TextBlock Text="{x:Bind lang:Lang.Common_Refresh, Mode=OneTime}" />
                 </StackPanel>
             </Button>
             <Button Height="36"
@@ -74,7 +74,7 @@
                             Orientation="Horizontal"
                             Spacing="8">
                     <FontIcon FontSize="16" Glyph="&#xE9D9;" />
-                    <TextBlock Text="{x:Bind lang:Lang.Common_Summary}" />
+                    <TextBlock Text="{x:Bind lang:Lang.Common_Summary, Mode=OneTime}" />
                 </StackPanel>
             </Button>
         </StackPanel>
@@ -126,7 +126,7 @@
                 <Grid>
                     <!--  统计周期  -->
                     <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}">
-                        <Run Text="{x:Bind lang:Lang.ForgottenHallPage_Period}" />
+                        <Run Text="{x:Bind lang:Lang.ForgottenHallPage_Period, Mode=OneTime}" />
                         <Run Text="" />
                         <Run Text="{x:Bind CurrentAbyss.StartTime.LocalDateTime.ToString('yyyy/MM/dd', x:Null)}" />
                         <Run Text=" - " />
@@ -162,7 +162,7 @@
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center"
                                FontSize="16">
-                        <Run Text="{x:Bind lang:Lang.SpiralAbyssPage_DeepestDescent}" />
+                        <Run Text="{x:Bind lang:Lang.SpiralAbyssPage_DeepestDescent, Mode=OneTime}" />
                         <Run Text="" />
                         <Run Text="{x:Bind CurrentAbyss.MaxFloor}" />
                     </TextBlock>
@@ -171,7 +171,7 @@
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center"
                                FontSize="16">
-                        <Run Text="{x:Bind lang:Lang.SpiralAbyssPage_BattlesFought}" />
+                        <Run Text="{x:Bind lang:Lang.SpiralAbyssPage_BattlesFought, Mode=OneTime}" />
                         <Run Text="" />
                         <Run Text="{x:Bind CurrentAbyss.TotalBattleCount}" />
                     </TextBlock>
@@ -181,7 +181,7 @@
                 <TextBlock Margin="0,8,0,0"
                            FontSize="16"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           Text="{x:Bind lang:Lang.SpiralAbyssPage_Picked}"
+                           Text="{x:Bind lang:Lang.SpiralAbyssPage_Picked, Mode=OneTime}"
                            Visibility="{x:Bind HasData}" />
                 <Grid Padding="12"
                       Background="{ThemeResource CustomOverlayAcrylicBrush}"
@@ -232,7 +232,7 @@
                                                FontWeight="SemiBold"
                                                Foreground="#84603D">
                                         <Run Text="{x:Bind Value}" />
-                                        <Run Text="{x:Bind lang:Lang.SpiralAbyssPage_Times}" />
+                                        <Run Text="{x:Bind lang:Lang.SpiralAbyssPage_Times, Mode=OneTime}" />
                                     </TextBlock>
                                 </Grid>
                             </DataTemplate>
@@ -244,7 +244,7 @@
                 <TextBlock Margin="0,8,0,0"
                            FontSize="16"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           Text="{x:Bind lang:Lang.SpiralAbyssPage_CombatStats}"
+                           Text="{x:Bind lang:Lang.SpiralAbyssPage_CombatStats, Mode=OneTime}"
                            Visibility="{x:Bind HasData}" />
                 <Grid Padding="24,0,24,0"
                       Background="{ThemeResource CustomOverlayAcrylicBrush}"
@@ -275,23 +275,23 @@
                     <!--  最多击破数  -->
                     <TextBlock Grid.Row="0"
                                VerticalAlignment="Center"
-                               Text="{x:Bind lang:Lang.SpiralAbyssPage_MostDefeats}" />
+                               Text="{x:Bind lang:Lang.SpiralAbyssPage_MostDefeats, Mode=OneTime}" />
                     <!--  最强一击  -->
                     <TextBlock Grid.Row="1"
                                VerticalAlignment="Center"
-                               Text="{x:Bind lang:Lang.SpiralAbyssPage_StrongestSingleStrike}" />
+                               Text="{x:Bind lang:Lang.SpiralAbyssPage_StrongestSingleStrike, Mode=OneTime}" />
                     <!--  承受最多伤害  -->
                     <TextBlock Grid.Row="2"
                                VerticalAlignment="Center"
-                               Text="{x:Bind lang:Lang.SpiralAbyssPage_MostDamageTaken}" />
+                               Text="{x:Bind lang:Lang.SpiralAbyssPage_MostDamageTaken, Mode=OneTime}" />
                     <!--  元素战技施放数  -->
                     <TextBlock Grid.Row="3"
                                VerticalAlignment="Center"
-                               Text="{x:Bind lang:Lang.SpiralAbyssPage_ElementalSkillsUnleashed}" />
+                               Text="{x:Bind lang:Lang.SpiralAbyssPage_ElementalSkillsUnleashed, Mode=OneTime}" />
                     <!--  元素爆发次数  -->
                     <TextBlock Grid.Row="4"
                                VerticalAlignment="Center"
-                               Text="{x:Bind lang:Lang.SpiralAbyssPage_ElementalBrustsUnleashed}" />
+                               Text="{x:Bind lang:Lang.SpiralAbyssPage_ElementalBrustsUnleashed, Mode=OneTime}" />
 
                     <sc:CachedImage Grid.Row="0"
                                     Grid.Column="1"

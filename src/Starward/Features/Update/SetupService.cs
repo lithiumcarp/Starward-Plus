@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using Starward.Helpers;
 using Starward.Setup.Core;
 using System;
@@ -44,6 +44,7 @@ internal class SetupService
 
     public async Task<string?> DownloadSetupAsync(ReleaseInfoDetail? detail, CancellationToken cancellationToken = default)
     {
+        if (PlusIdentity.ManualLauncherUpdates) throw new NotSupportedException("Starward Plus preview uses manual package upgrades.");
         detail ??= await GetReleaseInfoDetailAsync(cancellationToken);
 
         if (detail?.Setup is null)

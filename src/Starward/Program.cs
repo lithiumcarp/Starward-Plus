@@ -1,4 +1,4 @@
-﻿global using Starward.Language;
+global using Starward.Language;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Windows.AppLifecycle;
 using Starward.Core;
@@ -10,6 +10,7 @@ using System;
 using System.Collections;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -33,7 +34,13 @@ public static class Program
         Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.Normal;
 
         global::WinRT.ComWrappersSupport.InitializeComWrappers();
+        if (args.FirstOrDefault() == "--plus-import-starward")
+        {
+            Environment.ExitCode = Features.Migration.StarwardImport.Run(args);
+            return;
+        }
         AppConfig.CheckEnviroment();
+        Features.Setting.StorageCare.SetIdentity();
         HandleStartupAsync(args).GetAwaiter().GetResult();
 
         global::Microsoft.UI.Xaml.Application.Start((p) =>
@@ -81,7 +88,7 @@ public static class Program
             Environment.Exit(0);
         }
 
-        if (firstArg.StartsWith("starward://"))
+        if (firstArg.StartsWith(PlusIdentity.Protocol + "://"))
         {
             if (await UrlProtocolService.HandleUrlProtocolAsync(args[0]))
             {
@@ -89,11 +96,11 @@ public static class Program
             }
         }
 
-        if (firstArg.StartsWith("starward-hyp-login://"))
+        if (firstArg.StartsWith(PlusIdentity.LoginProtocol + "://"))
         {
             try
             {
-                var main = AppInstance.FindOrRegisterForKey("Starward.Main");
+                var main = AppInstance.FindOrRegisterForKey(PlusIdentity.MainInstanceKey);
                 if (!main.IsCurrent)
                 {
                     await main.RedirectActivationToAsync(AppInstance.GetCurrent().GetActivatedEventArgs());
@@ -114,9 +121,9 @@ public static class Program
         string logFile = AppConfig.LogFile;
         if (string.IsNullOrWhiteSpace(logFile))
         {
-            string logFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Starward", "log");
+            string logFolder = PlusIdentity.Paths.Logs;
             Directory.CreateDirectory(logFolder);
-            logFile = Path.Combine(logFolder, $"Starward_{DateTime.Now:yyMMdd}.log");
+            logFile = Path.Combine(logFolder, $"StarwardPlus_{DateTime.Now:yyMMdd}.log");
         }
         var sb = new StringBuilder();
         sb.AppendLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Program Crash:");

@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
 using Starward.Core;
 using Starward.Core.HoYoPlay;
@@ -20,49 +20,37 @@ internal class UrlProtocolService
     public static void RegisterProtocol()
     {
         UnregisterProtocol();
-        string exe;
-        if (AppConfig.IsPortable)
-        {
-            exe = AppConfig.StarwardPortableLauncherExecutePath ?? Path.Join(Path.GetDirectoryName(AppContext.BaseDirectory.TrimEnd('\\', '/')), "Starward.exe");
-        }
-        else
-        {
-            exe = AppConfig.StarwardExecutePath;
-        }
-        string command = $"""
-            "{exe}" "%1"
-            """;
-        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\Starward", "", "URL:Starward Protocol");
-        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\Starward", "URL Protocol", "");
-        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\Starward\DefaultIcon", "", "Starward.exe,1");
-        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\Starward\Shell\Open\Command", "", command);
+        string exe = Setting.StorageCare.Entry ?? AppConfig.StarwardExecutePath;
+        string command = PlusIdentity.ProtocolCommand(exe);
+        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\starward-plus", "", "URL:Starward Plus Protocol");
+        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\starward-plus", "URL Protocol", "");
+        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\starward-plus\DefaultIcon", "", $"\"{exe}\",0");
+        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\starward-plus\Shell\Open\Command", "", command);
     }
 
 
     public static void RegisterHypLoginProtocol()
     {
         UnregisterHypLoginProtocol();
-        string exe = AppConfig.StarwardExecutePath;
-        string command = $"""
-            "{exe}" "%1"
-            """;
-        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\starward-hyp-login", "", "URL:Starward Protocol");
-        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\starward-hyp-login", "URL Protocol", "");
-        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\starward-hyp-login\DefaultIcon", "", "Starward.exe,1");
-        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\starward-hyp-login\Shell\Open\Command", "", command);
+        string exe = Setting.StorageCare.Entry ?? AppConfig.StarwardExecutePath;
+        string command = PlusIdentity.ProtocolCommand(exe);
+        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\starward-plus-hyp-login", "", "URL:Starward Plus Protocol");
+        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\starward-plus-hyp-login", "URL Protocol", "");
+        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\starward-plus-hyp-login\DefaultIcon", "", $"\"{exe}\",0");
+        Registry.SetValue(@"HKEY_CURRENT_USER\Software\Classes\starward-plus-hyp-login\Shell\Open\Command", "", command);
     }
 
 
 
     public static void UnregisterHypLoginProtocol()
     {
-        Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\starward-hyp-login", false);
+        Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\starward-plus-hyp-login", false);
     }
 
 
     public static void UnregisterProtocol()
     {
-        Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\Starward", false);
+        Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\starward-plus", false);
     }
 
 
@@ -72,14 +60,14 @@ internal class UrlProtocolService
         var log = AppConfig.GetLogger<UrlProtocolService>();
         try
         {
-            if (Uri.TryCreate(url, UriKind.RelativeOrAbsolute, out Uri? uri))
+            if (Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) && uri.Scheme.Equals(PlusIdentity.Protocol, StringComparison.OrdinalIgnoreCase))
             {
                 if (uri.Host is "startgame")
                 {
                     if (GameBiz.TryParse(uri.AbsolutePath.Trim('/'), out GameBiz biz) && GameId.FromGameBiz(biz) is GameId gameId)
                     {
                         var kvs = HttpUtility.ParseQueryString(uri.Query);
-                        string? installPath = kvs["install_path"];
+                        string? installPath = ResolveRegisteredInstallPath(gameId, kvs["install_path"]);
                         await AppConfig.GetService<GameLauncherService>().StartGameAsync(gameId, installPath);
                     }
                     else
@@ -113,10 +101,19 @@ internal class UrlProtocolService
         catch (Exception ex)
         {
             log.LogError(ex, "Handle url protocol");
-            User32.MessageBox(HWND.NULL, ex.Message, "Starward");
+            User32.MessageBox(HWND.NULL, ex.Message, PlusIdentity.ProductName);
             return true;
         }
         return false;
+    }
+
+    internal static string? ResolveRegisteredInstallPath(GameId gameId, string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return null;
+        string? registered = GameLauncherService.GetGameInstallPath(gameId);
+        if (registered is null || !string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(registered)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("启动链接中的目录与已登记的游戏目录不一致，请在启动器中定位游戏后重试。");
+        return registered;
     }
 
 

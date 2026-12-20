@@ -20,6 +20,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using ZiggyCreatures.Caching.Fusion;
 
 namespace Starward.Features.GameRecord.StarRail;
 
@@ -101,10 +102,14 @@ internal class GameRecordStarRailService : GameRecordServiceBase
         if (forceUpdate || !_cache.TryGetValue(key, out StarRailDailyNote? note))
         {
             note = await client.GetStarRailDailyNoteAsync(role, cancellationToken);
-            _cache.Set(key, note, TimeSpan.FromMinutes(5));
+            _cache.Set(key, note, TimeSpan.FromMinutes(1));
         }
         return note!;
     }
+
+
+
+
 
 
 

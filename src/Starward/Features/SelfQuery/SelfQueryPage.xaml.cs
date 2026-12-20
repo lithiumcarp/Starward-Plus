@@ -331,7 +331,7 @@ public sealed partial class SelfQueryPage : PageBase
                 DefaultButton = ContentDialogButton.Primary,
                 XamlRoot = this.XamlRoot,
             };
-            if (await dialog.ShowAsync() is ContentDialogResult.Primary)
+            if (await ShowGameDialogAsync(dialog) is ContentDialogResult.Primary)
             {
                 if (!string.IsNullOrWhiteSpace(textBox.Text))
                 {
@@ -617,7 +617,7 @@ public sealed partial class SelfQueryPage : PageBase
                 DefaultButton = ContentDialogButton.Secondary,
                 XamlRoot = this.XamlRoot,
             };
-            if (await dialog.ShowAsync() is ContentDialogResult.Primary)
+            if (await ShowGameDialogAsync(dialog) is ContentDialogResult.Primary)
             {
                 _logger.LogInformation($"Ready to delete records of {type} in {month}.");
                 using var dapper = DatabaseService.CreateConnection();

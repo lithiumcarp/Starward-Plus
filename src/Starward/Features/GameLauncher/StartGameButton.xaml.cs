@@ -1,5 +1,9 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.UI.Xaml;
+using CommunityToolkit.Mvvm.Input;
+using Starward.Helpers;
+using Microsoft.UI.Xaml.Hosting;
+using System.ComponentModel;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -24,11 +28,37 @@ public sealed partial class StartGameButton : UserControl
     public StartGameButton()
     {
         this.InitializeComponent();
+        InitializeDownloadHover();
         this.ActualThemeChanged += StartGameButton_ActualThemeChanged;
+        Loaded += (_, _) => { SubscribeDownloadLifecycle(); MotionPreferences.Changed -= MotionChanged; MotionPreferences.Changed += MotionChanged; SubscribeCommand(); SettleStatus(); };
+        Unloaded += (_, _) => { UnsubscribeDownloadLifecycle(); CloseProgressPopup(); MotionPreferences.Changed -= MotionChanged; if (GameCommand is INotifyPropertyChanged command) command.PropertyChanged -= CommandChanged; SettleStatus(); };
     }
 
 
-    public ICommand GameCommand { get; set => SetProperty(ref field, value); }
+    public ICommand GameCommand
+    {
+        get; set
+        {
+            if (ReferenceEquals(field, value)) return;
+            if (field is INotifyPropertyChanged old) old.PropertyChanged -= CommandChanged;
+            SetProperty(ref field, value);
+            if (IsLoaded) SubscribeCommand();
+        }
+    }
+    private void SubscribeCommand()
+    {
+        if (GameCommand is INotifyPropertyChanged command) { command.PropertyChanged -= CommandChanged; command.PropertyChanged += CommandChanged; }
+        NotifyBusy();
+    }
+    private void CommandChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (DispatcherQueue.HasThreadAccess) NotifyBusy(); else DispatcherQueue.TryEnqueue(NotifyBusy);
+    }
+    private void NotifyBusy()
+    {
+        if (!IsLoaded) return;
+        OnPropertyChanged(nameof(IsGameActionCommandRunning)); OnPropertyChanged(nameof(ShowBusyMotion));
+    }
 
 
     public ICommand SettingCommand { get; set => SetProperty(ref field, value); }
@@ -42,6 +72,12 @@ public sealed partial class StartGameButton : UserControl
 
 
     public GameState GameState { get; set { if (SetProperty(ref field, value)) UpdateActionButtonState(); } }
+    public bool IsChecking { get; set { if (SetProperty(ref field, value)) UpdateActionButtonState(); } }
+    public bool IsPreparing { get; set { if (SetProperty(ref field, value)) UpdateActionButtonState(); } }
+    internal LaunchPhase FeedbackPhase => SceneMotionPolicy.Phase(IsChecking && GameState == GameState.None, IsPreparing, GameState == GameState.GameIsRunning);
+    private LaunchPhase _lastPhase;
+    private string? _lastCaption;
+    internal int StatusTransitionCount { get; private set; }
 
 
     public bool ActionButtonPointerOver { get; set { if (SetProperty(ref field, value)) UpdateActionButtonState(); } }
@@ -56,10 +92,17 @@ public sealed partial class StartGameButton : UserControl
     public bool IsAccentColorBackgroundVisible => Button_GameAction.IsEnabled && GameState is not GameState.Installing;
 
 
-    public bool IsGameActionCommandRunning => !Button_GameAction.IsEnabled && GameState is not GameState.GameIsRunning;
+    public bool IsGameActionCommandRunning => FeedbackPhase is LaunchPhase.Checking or LaunchPhase.Preparing || GameCommand is IAsyncRelayCommand { IsRunning: true };
+    public bool ShowBusyMotion => MotionPreferences.Enabled && IsGameActionCommandRunning;
 
 
-    public string StartGameButtonText => GameState switch
+    public string StartGameButtonText => FeedbackPhase switch
+    {
+        LaunchPhase.Checking => (Lang.ResourceManager.GetString("PlusMotion_Checking", Lang.Culture) ?? "Checking…"),
+        LaunchPhase.Preparing => (Lang.ResourceManager.GetString("PlusMotion_Starting", Lang.Culture) ?? "Starting…"),
+        _ => DefaultActionText,
+    };
+    private string DefaultActionText => GameState switch
     {
         GameState.StartGame => Lang.LauncherPage_StartGame,
         GameState.GameIsRunning => RunningGameTime ?? Lang.LauncherPage_GameIsRunning,
@@ -121,7 +164,7 @@ public sealed partial class StartGameButton : UserControl
 
     private void UpdateActionButtonState()
     {
-        Button_GameAction.IsEnabled = GameState is not GameState.GameIsRunning and not GameState.ComingSoon;
+        Button_GameAction.IsEnabled = !(IsChecking && GameState == GameState.None) && !IsPreparing && GameState is not GameState.GameIsRunning and not GameState.ComingSoon;
         OnPropertyChanged(nameof(GameStateIsInstalling));
         if (GameStateIsInstalling)
         {
@@ -129,10 +172,37 @@ public sealed partial class StartGameButton : UserControl
         }
         OnPropertyChanged(nameof(IsAccentColorBackgroundVisible));
         OnPropertyChanged(nameof(IsGameActionCommandRunning));
+        OnPropertyChanged(nameof(ShowBusyMotion));
         OnPropertyChanged(nameof(StartGameButtonText));
         OnPropertyChanged(nameof(GameActionAccessibilityText));
         UpdateButtonForeground();
+        AnimateStatus();
     }
+
+    private void AnimateStatus()
+    {
+        string caption = StartGameButtonText;
+        bool changed = FeedbackPhase != _lastPhase || (FeedbackPhase == LaunchPhase.Idle && caption != _lastCaption);
+        string? old = _lastCaption;
+        _lastPhase = FeedbackPhase; _lastCaption = caption;
+        if (!changed || !IsLoaded || !MotionPreferences.Enabled || string.IsNullOrWhiteSpace(old)) { if (changed) SettleStatus(); return; }
+        TextBlock_PreviousAction.Text = old;
+        StatusTransitionCount++;
+        var previous = ElementCompositionPreview.GetElementVisual(TextBlock_PreviousAction);
+        previous.StopAnimation("Opacity"); previous.Opacity = 0;
+        var fade = previous.Compositor.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(0, 1); fade.InsertKeyFrame(1, 0); fade.Duration = MotionPreferences.Duration(160, 80);
+        previous.StartAnimation("Opacity", fade);
+        PlusMotion.Reveal(TextBlock_StartGame, MotionPreferences.Duration(210, 100), 0, 5);
+    }
+    private void SettleStatus()
+    {
+        ElementCompositionPreview.GetElementVisual(TextBlock_PreviousAction).StopAnimation("Opacity");
+        ElementCompositionPreview.GetElementVisual(TextBlock_PreviousAction).Opacity = 0;
+        TextBlock_PreviousAction.Text = "";
+        PlusMotion.Settle(TextBlock_StartGame);
+    }
+    private void MotionChanged(object? sender, EventArgs e) { SettleStatus(); OnPropertyChanged(nameof(ShowBusyMotion)); }
 
 
 
@@ -148,6 +218,7 @@ public sealed partial class StartGameButton : UserControl
     {
         OnPropertyChanged(nameof(IsAccentColorBackgroundVisible));
         OnPropertyChanged(nameof(IsGameActionCommandRunning));
+        OnPropertyChanged(nameof(ShowBusyMotion));
         OnPropertyChanged(nameof(ActionButtonForeground));
         OnPropertyChanged(nameof(SettingButtonForeground));
     }
@@ -160,7 +231,7 @@ public sealed partial class StartGameButton : UserControl
         {
             if (GameState is GameState.GameIsRunning or GameState.Installing)
             {
-                Popup_GameInfoOrDownloadProgress.IsOpen = true;
+                OpenProgressPopup();
             }
         }
         else if (sender as Button == Button_GameAction)
@@ -178,7 +249,7 @@ public sealed partial class StartGameButton : UserControl
     {
         if (sender as Grid == Grid_Root)
         {
-            Popup_GameInfoOrDownloadProgress.IsOpen = false;
+            CheckDownloadHover();
         }
         else if (sender as Button == Button_GameAction)
         {
@@ -274,6 +345,8 @@ public sealed partial class StartGameButton : UserControl
 
     public void UpdateGameInstallTaskState(GameInstallProgress task)
     {
+        UpdateTelemetry(task);
+        if (!ShouldUpdateDownloadDisplay(task)) return;
         InstallOperation = task.Operation;
         InstallState = task.State;
         InstallStep = task.Step;

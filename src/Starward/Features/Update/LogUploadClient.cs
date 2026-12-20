@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Runtime.InteropServices;
@@ -38,7 +38,7 @@ public class LogUploadClient
 
     public async Task UploadLogAsync(LogUploadRequestBase request, CancellationToken cancellationToken = default)
     {
-        FillProperty(request);
+        if (!PlusIdentity.TelemetryEnabled) return; // Never send Plus data to upstream telemetry.
         using var response = await _httpClient.PostAsJsonAsync("/event/upload", request, cancellationToken);
         response.EnsureSuccessStatusCode();
     }

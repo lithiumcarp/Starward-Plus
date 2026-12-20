@@ -4,6 +4,7 @@ using SharpSevenZip;
 using SharpSevenZip.Exceptions;
 using Starward.Core.HoYoPlay;
 using Starward.GameInstall.Service;
+using Starward.Setup.Core;
 
 namespace Starward.GameInstall.Step;
 
@@ -46,6 +47,12 @@ internal class PackageStepBase : StepBase
         string[] files = packages.Select(x => Path.Join(_context.InstallPath, Helper.GetUrlFileName(x.Url))).ToArray();
         using FileCombinedStream fs = new(files);
         using var archive = new SharpSevenZipExtractor(fs, leaveOpen: true);
+        foreach (var item in archive.ArchiveFileData)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (item.IsDirectory && item.FileName.TrimEnd('/', '\\') is "." or "") continue;
+            GamePathBoundary.Resolve(_context.InstallPath, item.FileName);
+        }
         _logger.LogInformation("Start decompressing {count} package files.", files.Length);
 
         double lastPercent = _context.PercentProgress;

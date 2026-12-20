@@ -921,7 +921,7 @@ internal static class GamepadController
     {
         try
         {
-            Registry.SetValue(@"HKEY_CURRENT_USER\Software\Microsoft\GameBar", "UseNexusForGameBarEnabled", 0, RegistryValueKind.DWord);
+            // Disabled in Plus: system Game Bar associations belong to the user.
         }
         catch { }
     }
@@ -931,7 +931,7 @@ internal static class GamepadController
     {
         try
         {
-            Registry.SetValue(@"HKEY_CURRENT_USER\Software\Microsoft\GameBar", "UseNexusForGameBarEnabled", 1, RegistryValueKind.DWord);
+            // Disabled in Plus: never restore a setting this process does not own.
         }
         catch { }
     }

@@ -89,6 +89,8 @@ public sealed partial class BackgroundSwitcher : UserControl
     }
 
 
+    private bool _updatingSelection;
+
     private void OnCurrentGameBackgroundChanged()
     {
         try
@@ -104,7 +106,9 @@ public sealed partial class BackgroundSwitcher : UserControl
                 IsVideoGameBackground = AppBackground.Current.CurrentGameBackground.GameBackground.Type is GameBackground.BACKGROUND_TYPE_VIDEO;
                 if (AppBackground.Current.GameBackgrounds is not null)
                 {
-                    CurrentGameBackgroundIndex = AppBackground.Current.GameBackgrounds.IndexOf(AppBackground.Current.CurrentGameBackground);
+                    _updatingSelection = true;
+                    try { CurrentGameBackgroundIndex = AppBackground.Current.GameBackgrounds.IndexOf(AppBackground.Current.CurrentGameBackground); }
+                    finally { _updatingSelection = false; }
                 }
             }
         }
@@ -124,6 +128,7 @@ public sealed partial class BackgroundSwitcher : UserControl
 
     partial void OnCurrentGameBackgroundIndexChanged(int value)
     {
+        if (_updatingSelection) return;
         try
         {
             _ = AppBackground.Current.ChangeCurrentBackgroundIndexAsync(value);

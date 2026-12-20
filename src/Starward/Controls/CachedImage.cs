@@ -14,6 +14,7 @@ namespace Starward.Controls;
 
 public sealed partial class CachedImage : ImageEx
 {
+    public int DecodeWidth { get; set; }
 
     // todo 优化缩略图大小
 
@@ -75,7 +76,7 @@ public sealed partial class CachedImage : ImageEx
                 {
                     throw new FileNotFoundException(imageUri.ToString());
                 }
-                var bitmap = new BitmapImage(new Uri(file));
+                var bitmap = new BitmapImage { DecodePixelWidth = DecodeWidth, UriSource = new Uri(file) };
                 bitmap.ImageOpened += BitmapImage_ImageOpened;
                 bitmap.ImageFailed += BitmapImage_ImageFailed;
                 return bitmap;

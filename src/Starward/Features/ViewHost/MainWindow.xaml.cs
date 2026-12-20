@@ -1,4 +1,5 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using Starward.Helpers;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -30,6 +31,7 @@ public sealed partial class MainWindow : WindowBase
         MainWindowId = AppWindow.Id;
         this.InitializeComponent();
         InitializeMainWindow();
+        Activated += (_,args) => RuntimeBudget.SetActive(args.WindowActivationState != WindowActivationState.Deactivated);
         App.Current.EnsureSystemTray();
         WeakReferenceMessenger.Default.Register<AccentColorChangedMessage>(this, OnAccentColorChanged);
         WeakReferenceMessenger.Default.Register<GameStartedMessage>(this, OnGameStarted);
@@ -39,7 +41,7 @@ public sealed partial class MainWindow : WindowBase
 
     private void InitializeMainWindow()
     {
-        Title = "Starward";
+        Title = PlusIdentity.ProductName;
         AppWindow.TitleBar.ExtendsContentIntoTitleBar = true;
         AppWindow.TitleBar.IconShowOptions = IconShowOptions.ShowIconAndSystemMenu;
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
@@ -111,7 +113,7 @@ public sealed partial class MainWindow : WindowBase
                     DefaultButton = ContentDialogButton.Primary,
                     XamlRoot = Content.XamlRoot,
                 };
-                var result = await dialog.ShowAsync();
+                var result = await dialog.ShowWithMotionAsync();
                 if (result is not ContentDialogResult.Primary)
                 {
                     return;
@@ -160,6 +162,7 @@ public sealed partial class MainWindow : WindowBase
     public override void Hide()
     {
         base.Hide();
+        RuntimeBudget.SetActive(false);
         WeakReferenceMessenger.Default.Send(new MainWindowStateChangedMessage { Hide = true, CurrentTime = DateTimeOffset.Now });
         GC.Collect();
     }
@@ -167,10 +170,26 @@ public sealed partial class MainWindow : WindowBase
 
 
     private DateTimeOffset _lastActivatedTime = DateTimeOffset.Now;
+    private bool _plusMinimized;
 
 
     protected override nint WindowSubclassProc(HWND hWnd, uint uMsg, nint wParam, nint lParam, nuint uIdSubclass, nint dwRefData)
     {
+        if (uMsg == (uint)User32.WindowMessage.WM_SIZE)
+        {
+            bool minimized = wParam == 1;
+            if (_plusMinimized != minimized)
+            {
+                _plusMinimized = minimized;
+                var now = DateTimeOffset.Now;
+                WeakReferenceMessenger.Default.Send(new MainWindowStateChangedMessage
+                {
+                    Hide = minimized, Activate = !minimized,
+                    CurrentTime = now, LastActivatedTime = _lastActivatedTime,
+                });
+                if (!minimized) _lastActivatedTime = now;
+            }
+        }
         if (uMsg == (uint)User32.WindowMessage.WM_ACTIVATE || uMsg == (uint)User32.WindowMessage.WM_POINTERACTIVATE)
         {
             // 窗口激活

@@ -27,6 +27,7 @@ public class BackgroundService
     private readonly HoYoPlayService _hoYoPlayService;
 
     private readonly HttpClient _httpClient;
+    private readonly SemaphoreSlim _fileDownload = new(1, 1);
 
 
 
@@ -176,6 +177,16 @@ public class BackgroundService
 
 
     public async Task<string> GetBackgroundFileAsync(string url, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        string cached = Path.Combine(AppConfig.CacheFolder, "bg", Path.GetFileName(url));
+        if (File.Exists(cached)) return cached;
+        await _fileDownload.WaitAsync(cancellationToken);
+        try { return await GetBackgroundFileCoreAsync(url, cancellationToken); }
+        finally { _fileDownload.Release(); }
+    }
+
+    private async Task<string> GetBackgroundFileCoreAsync(string url, CancellationToken cancellationToken)
     {
         string file = Path.Combine(AppConfig.CacheFolder, "bg", Path.GetFileName(url));
         if (!File.Exists(file))

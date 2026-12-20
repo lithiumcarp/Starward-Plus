@@ -205,6 +205,8 @@ public sealed partial class CalendarHeatmap : Grid
         _monthPolyLines.Clear();
         _weekdayColumn.Children.Clear();
         _weekdayColumn.RowDefinitions.Clear();
+        _itemSlots.Clear();
+        _layoutPending = false;
 
         var days = _days;
         if (days is null || days.Count == 0)
@@ -253,8 +255,7 @@ public sealed partial class CalendarHeatmap : Grid
         double scaleMax = ScaleMax ?? ComputeScaleMax(days);
         EnsureLevelBrushes();
         Brush transparent = new SolidColorBrush(Windows.UI.Color.FromArgb(0, 0, 0, 0));
-        _itemSlots.Clear();
-        _itemSlots.Capacity = total;
+        _itemSlots.EnsureCapacity(total);
 
         for (int i = 0; i < pad; i++)
         {
@@ -314,8 +315,8 @@ public sealed partial class CalendarHeatmap : Grid
         for (int i = 0; i < _itemSlots.Count; i++)
         {
             var slot = _itemSlots[i];
-            Canvas.SetLeft(slot, (i / 7) * _pitch);
-            Canvas.SetTop(slot, (i % 7) * _pitch);
+            Canvas.SetLeft(slot, (i / 7) * _pitch + CellGap);
+            Canvas.SetTop(slot, (i % 7) * _pitch + CellGap);
             _plate.Children.Add(slot);
         }
         if (CanPlaceOverlays())
@@ -330,32 +331,22 @@ public sealed partial class CalendarHeatmap : Grid
 
 
     /// <summary>
-    /// 一个格位：外层槽（尺寸 = pitch）与内部方块（尺寸 = cellSize、圆形圆角、居中），
-    /// 槽之间无空隙、块与块之间保留 2 × CellGap 的视觉间距。
+    /// 每个格位使用一个圆角方块，间距由 Canvas 坐标计算。
     /// </summary>
     private FrameworkElement CreateSlot(HeatmapDayItem? day, double scaleMax, Brush transparent)
     {
-        var slot = new Grid
-        {
-            Width = _pitch,
-            Height = _pitch,
-            VerticalAlignment = VerticalAlignment.Top,
-        };
         var border = new Border
         {
             Width = _cellSize,
             Height = _cellSize,
             CornerRadius = new CornerRadius(2),
             Background = day is { } d ? LevelBrush(d.Value, scaleMax) ?? transparent : transparent,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
         };
-        slot.Children.Add(border);
         if (day is { } d2 && !string.IsNullOrEmpty(d2.Tooltip))
         {
             _hoverCard.Bind(border, () => d2.Tooltip);
         }
-        return slot;
+        return border;
     }
 
 
@@ -403,8 +394,8 @@ public sealed partial class CalendarHeatmap : Grid
         var p0 = _itemSlots[0].TransformToVisual(_dividerLayer).TransformPoint(new Point(0, 0));
         var p1 = _itemSlots[1].TransformToVisual(_dividerLayer).TransformPoint(new Point(0, 0));
         var p7 = _itemSlots[7].TransformToVisual(_dividerLayer).TransformPoint(new Point(0, 0));
-        double baseX = p0.X;
-        double baseY = p0.Y;
+        double baseX = p0.X - CellGap;
+        double baseY = p0.Y - CellGap;
         double colW = p7.X - p0.X;
         double rowH = p1.Y - p0.Y;
         if (colW <= 0 || rowH <= 0)
@@ -467,7 +458,7 @@ public sealed partial class CalendarHeatmap : Grid
 
     /// <summary>
     /// 解析 8 级色阶画刷：第 0 级为无数据（卡片背景色）；
-    /// 第 1~7 级用 WinUI 强调色系，由暗（Dark3）到亮（Light3）—— 暗色代表时长低、亮色代表时长高，随系统强调色自动变化。
+    /// 第 1~7 级从浅到深。无游玩记录的格子使用中性底色。
     /// </summary>
     private void EnsureLevelBrushes()
     {
@@ -479,13 +470,13 @@ public sealed partial class CalendarHeatmap : Grid
         _levelBrushes = new Brush[8]
         {
             ChartHelpers.GetResource<Brush>("CardBackgroundFillColorDefaultBrush"),
-            LevelColorBrush("SystemAccentColorDark3", dark ? "#0A331E" : "#0F3A20"),
-            LevelColorBrush("SystemAccentColorDark2", dark ? "#0E4429" : "#154F27"),
-            LevelColorBrush("SystemAccentColorDark1", dark ? "#125B27" : "#1B5E32"),
-            LevelColorBrush("SystemAccentColor", dark ? "#187632" : "#216E39"),
-            LevelColorBrush("SystemAccentColorLight1", dark ? "#1F8B3B" : "#30A14E"),
-            LevelColorBrush("SystemAccentColorLight2", dark ? "#26A641" : "#40C463"),
             LevelColorBrush("SystemAccentColorLight3", dark ? "#39D353" : "#9BE9A8"),
+            LevelColorBrush("SystemAccentColorLight2", dark ? "#26A641" : "#40C463"),
+            LevelColorBrush("SystemAccentColorLight1", dark ? "#1F8B3B" : "#30A14E"),
+            LevelColorBrush("SystemAccentColor", dark ? "#187632" : "#216E39"),
+            LevelColorBrush("SystemAccentColorDark1", dark ? "#125B27" : "#1B5E32"),
+            LevelColorBrush("SystemAccentColorDark2", dark ? "#0E4429" : "#154F27"),
+            LevelColorBrush("SystemAccentColorDark3", dark ? "#0A331E" : "#0F3A20"),
         };
     }
 

@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using Microsoft.Extensions.Logging;
 using Microsoft.Windows.AppLifecycle;
 using Starward.Core;
@@ -9,11 +9,13 @@ using Starward.GameInstall;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Starward.Features.PlayTime;
 
-internal class PlayTimeRecordService
+internal partial class PlayTimeRecordService
 {
 
     private readonly ILogger<PlayTimeRecordService> _logger;
@@ -38,17 +40,18 @@ internal class PlayTimeRecordService
         try
         {
             biz = biz.IsBilibili() ? $"{biz.Game}_cn" : biz;
-            var instance = AppInstance.FindOrRegisterForKey($"Starward.PlayTime.{pid}");
+            var instance = AppInstance.FindOrRegisterForKey($"StarwardPlus.PlayTime.{PlusIdentity.Paths.InstanceSuffix}.{pid}");
             if (!instance.IsCurrent)
             {
                 _logger.LogWarning("Game process ({biz}, {gamePid}) has been recorded by process ({playtimePid})", biz, pid, instance.ProcessId);
                 return;
             }
             _logger.LogInformation("Start to log playtime ({biz}, {pid})", biz, pid);
-            var process = Process.GetProcessById(pid);
+            using var process = Process.GetProcessById(pid);
             LogStartState(biz, process);
             var sw = Stopwatch.StartNew();
             long last = 0;
+            using var heartbeat = new RecordingTotal(biz, pid, _playTimeStatsService);
             while (true)
             {
                 await Task.Delay(Random.Shared.Next(800, 1200));
@@ -63,7 +66,12 @@ internal class PlayTimeRecordService
                 {
                     if (sw.ElapsedMilliseconds - last > 30000)
                     {
-                        Log(biz, pid, PlayTimeState.Play);
+                        try { heartbeat.Tick(); }
+                        catch (Exception error)
+                        {
+                            _logger.LogWarning(error, "Retry playtime heartbeat");
+                            Log(biz, pid, PlayTimeState.Play);
+                        }
                         last = sw.ElapsedMilliseconds;
                     }
                 }
@@ -182,100 +190,53 @@ internal class PlayTimeRecordService
     /// </summary>
     /// <param name="gameId"></param>
     /// <returns></returns>
-    public async Task<Process?> StartProcessToLogAsync(GameId gameId)
+    public async Task<Process?> StartProcessToLogAsync(GameId gameId, CancellationToken cancellation = default)
     {
         try
         {
-            var biz = gameId.GameBiz;
             string name = await GetGameExeNameWithoutExtensionAsync(gameId);
-            for (int i = 0; i < 15; i++)
+            // Third-party launchers may show their own splash or wait for an update.
+            // Keep waiting instead of abandoning detection after about twelve seconds.
+            var waiting = Stopwatch.StartNew();
+            while (waiting.Elapsed < TimeSpan.FromSeconds(60))
             {
-                await Task.Delay(2000);
-                var processes = Process.GetProcessesByName(name);
-                if (processes.Length == 0)
+                cancellation.ThrowIfCancellationRequested();
+                foreach (var process in Process.GetProcessesByName(name))
                 {
-                    if (i < 5)
+                    bool accepted = false;
+                    try
                     {
-                        continue;
+                        accepted = await EnsureRecordingAsync(gameId, process, cancellation);
+                        if (accepted) return process;
                     }
-                    // 未找到游戏进程
-                    return null;
+                    catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or ArgumentException)
+                    {
+                        _logger.LogDebug(ex, "Game process disappeared while attaching playtime");
+                    }
+                    finally { if (!accepted) process.Dispose(); }
                 }
-                foreach (var process in processes)
-                {
-                    var instance = App.FindInstanceForKey($"Starward.PlayTime.{process.Id}");
-                    if (instance != null)
-                    {
-                        // 已经有进程在记录该游戏
-                        _logger.LogInformation("Game process ({biz}, {gamePid}) has been recorded by process ({playtimePid})", biz, process.Id, instance.ProcessId);
-                        continue;
-                    }
-                    if (process.SessionId != Process.GetCurrentProcess().SessionId)
-                    {
-                        // 游戏进程不在当前会话
-                        _logger.LogWarning("Game process ({biz}, {gamePid}) is not in the current session", biz, process.Id);
-                        continue;
-                    }
-                    _logger.LogInformation("Start to log playtime ({biz}, {pid})", biz, process.Id);
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = AppConfig.StarwardExecutePath,
-                        Arguments = $"playtime --biz {biz} --pid {process.Id}",
-                        CreateNoWindow = true,
-                    });
-                    return process;
-                }
+                await Task.Delay(2000, cancellation);
             }
+            _logger.LogWarning("Game process did not appear within the launch detection window ({gameId})", gameId);
         }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Start process to log play time");
-        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (Exception ex) { _logger.LogError(ex, "Start process to log play time"); }
         return null;
     }
 
-
-    /// <summary>
-    /// 启动进程记录游戏时间
-    /// </summary>
-    /// <param name="gameId"></param>
-    /// <param name="pid"></param>
-    /// <returns></returns>
+    /// <summary>Attach a recorder to the actual game process, including externally launched games.</summary>
     public async Task StartProcessToLogAsync(GameId gameId, int pid)
     {
         try
         {
-            Process process = Process.GetProcessById(pid);
-            var biz = gameId.GameBiz;
-            string name = await GetGameExeNameWithoutExtensionAsync(gameId);
-            if (process.ProcessName != name)
-            {
-                _logger.LogWarning("Game process ({biz}, {gamePid}) is not the expected process ({name})", biz, pid, process.ProcessName);
-                return;
-            }
-            var instance = App.FindInstanceForKey($"Starward.PlayTime.{pid}");
-            if (instance != null)
-            {
-                _logger.LogWarning("Game process ({biz}, {gamePid}) has been recorded by process ({playtimePid})", biz, pid, instance.ProcessId);
-                return;
-            }
-
-            Process? p = Process.Start(new ProcessStartInfo
-            {
-                FileName = AppConfig.StarwardExecutePath,
-                Arguments = $"playtime --biz {biz} --pid {process.Id}",
-                CreateNoWindow = true,
-            });
-            _logger.LogInformation("Start process to log play time: GameBiz {biz}, Pid {pid}, ProcessId {processId}", biz, pid, p?.Id);
+            using var process = Process.GetProcessById(pid);
+            await EnsureRecordingAsync(gameId, process);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Start process to log play time: GameBiz {biz}, Pid {pid}", gameId.GameBiz, pid);
         }
     }
-
-
-
 
     /// <summary>
     /// 游戏进程名，不带 .exe 扩展名
@@ -284,13 +245,13 @@ internal class PlayTimeRecordService
     /// <returns></returns>
     public async Task<string> GetGameExeNameWithoutExtensionAsync(GameId gameId)
     {
-        string? name = GameLauncherService.GetGameExeName(gameId.GameBiz);
+        string? name = GameLauncherService.GetGameExeName(gameId);
         if (string.IsNullOrWhiteSpace(name))
         {
             var config = await _hoYoPlayService.GetGameConfigAsync(gameId);
             name = config?.ExeFileName;
         }
-        return name?.Replace(".exe", "") ?? throw new ArgumentOutOfRangeException($"Unknown game ({gameId.Id}, {gameId.GameBiz}).");
+        return name is not null ? Path.GetFileNameWithoutExtension(name) : throw new ArgumentOutOfRangeException($"Unknown game ({gameId.Id}, {gameId.GameBiz}).");
     }
 
 

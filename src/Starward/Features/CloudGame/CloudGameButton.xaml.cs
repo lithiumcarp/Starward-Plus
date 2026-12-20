@@ -140,7 +140,7 @@ public sealed partial class CloudGameButton : UserControl
                         Process.Start(new ProcessStartInfo
                         {
                             FileName = AppConfig.StarwardExecutePath,
-                            Arguments = $"playtime --biz {CurrentGameId.GameBiz} --pid {p.Id}",
+                            Arguments = $"playtime --biz {CurrentGameId.GameBiz} --pid {p.Id} {PlusIdentity.ChildRootArgument}",
                             CreateNoWindow = true,
                         });
                     }

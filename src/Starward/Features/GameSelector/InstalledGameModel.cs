@@ -21,6 +21,8 @@ public class InstalledGameModel : ObservableObject
     public string LauncherName { get; set => SetProperty(ref field, value); }
 
     public string SizeText { get; set => SetProperty(ref field, value); }
+    public long StorageBytes { get; set; }
+    public double StoragePercent { get; set => SetProperty(ref field, value); }
 
     public string InstallPath { get; set => SetProperty(ref field, value); }
 

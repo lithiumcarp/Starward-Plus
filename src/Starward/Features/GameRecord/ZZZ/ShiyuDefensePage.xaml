@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <sf:PageBase x:Class="Starward.Features.GameRecord.ZZZ.ShiyuDefensePage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -42,7 +42,7 @@
             <TextBlock HorizontalAlignment="Center"
                        FontSize="16"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                       Text="{x:Bind lang:Lang.HoyolabToolboxPage_NoData}" />
+                       Text="{x:Bind lang:Lang.HoyolabToolboxPage_NoData, Mode=OneTime}" />
         </StackPanel>
 
         <StackPanel Margin="0,24,0,0"
@@ -58,7 +58,7 @@
                             Orientation="Horizontal"
                             Spacing="8">
                     <FontIcon FontSize="16" Glyph="&#xE72C;" />
-                    <TextBlock Text="{x:Bind lang:Lang.Common_Refresh}" />
+                    <TextBlock Text="{x:Bind lang:Lang.Common_Refresh, Mode=OneTime}" />
                 </StackPanel>
             </Button>
             <Button Height="36"
@@ -72,7 +72,7 @@
                             Orientation="Horizontal"
                             Spacing="8">
                     <FontIcon FontSize="16" Glyph="&#xE9D9;" />
-                    <TextBlock Text="{x:Bind lang:Lang.Common_Summary}" />
+                    <TextBlock Text="{x:Bind lang:Lang.Common_Summary, Mode=OneTime}" />
                 </StackPanel>
             </Button>
         </StackPanel>
@@ -135,7 +135,7 @@
                 <Grid>
                     <!--  统计周期  -->
                     <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}">
-                        <Run Text="{x:Bind lang:Lang.ForgottenHallPage_Period}" />
+                        <Run Text="{x:Bind lang:Lang.ForgottenHallPage_Period, Mode=OneTime}" />
                         <Run Text="" />
                         <Run Text="{x:Bind CurrentShiyuDefense.BeginTime.LocalDateTime.ToString('yyyy/MM/dd', x:Null)}" />
                         <Run Text=" - " />
@@ -231,7 +231,7 @@
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis">
-                            <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.ShiyuDefensePage_HighestStageCleared}" />
+                            <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.ShiyuDefensePage_HighestStageCleared, Mode=OneTime}" />
                             <Run Text="" />
                             <Run Text="{x:Bind CurrentShiyuDefense.MaxLayer}" />
                         </TextBlock>
@@ -241,7 +241,7 @@
                                    Grid.Column="1"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center">
-                            <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.ShiyuDefensePage_47LayerClearTime}" />
+                            <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.ShiyuDefensePage_47LayerClearTime, Mode=OneTime}" />
                             <Run Text="" />
                             <Run Text="{x:Bind local:ShiyuDefensePage.PerformancesTime(CurrentShiyuDefense.BattleTime47)}" />
                         </TextBlock>
@@ -291,7 +291,7 @@
                                             Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                                             Style="{ThemeResource DateTimePickerFlyoutButtonStyle}">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock VerticalAlignment="Center" Text="{x:Bind lang:Lang.ShiyuDefensePage_FrontierEffects}" />
+                                            <TextBlock VerticalAlignment="Center" Text="{x:Bind lang:Lang.ShiyuDefensePage_FrontierEffects, Mode=OneTime}" />
                                             <TextBlock Margin="2,1,0,0"
                                                        VerticalAlignment="Center"
                                                        FontFamily="{ThemeResource SegoeFluentIcons}"
@@ -362,7 +362,7 @@
                                             Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                                             Style="{ThemeResource DateTimePickerFlyoutButtonStyle}">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock VerticalAlignment="Center" Text="{x:Bind lang:Lang.ShiyuDefensePage_EnemyDetails}" />
+                                            <TextBlock VerticalAlignment="Center" Text="{x:Bind lang:Lang.ShiyuDefensePage_EnemyDetails, Mode=OneTime}" />
                                             <TextBlock Margin="2,1,0,0"
                                                        VerticalAlignment="Center"
                                                        FontFamily="{ThemeResource SegoeFluentIcons}"
@@ -407,7 +407,7 @@
                                                                         <TextBlock Margin="0,0,8,0"
                                                                                    VerticalAlignment="Center"
                                                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                                                   Text="{x:Bind lang:Lang.ShiyuDefensePage_Weakness}" />
+                                                                                   Text="{x:Bind lang:Lang.ShiyuDefensePage_Weakness, Mode=OneTime}" />
                                                                         <Image Width="20"
                                                                                Source="ms-appx:///Assets/Image/attribute-ice-icon.5c85742d.png"
                                                                                Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(IceWeakness, 1)}" />
@@ -433,7 +433,7 @@
                                                                         <TextBlock Margin="0,0,8,0"
                                                                                    VerticalAlignment="Center"
                                                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                                                   Text="{x:Bind lang:Lang.ShiyuDefensePage_Resistance}" />
+                                                                                   Text="{x:Bind lang:Lang.ShiyuDefensePage_Resistance, Mode=OneTime}" />
                                                                         <Image Width="20"
                                                                                Source="ms-appx:///Assets/Image/attribute-ice-icon.5c85742d.png"
                                                                                Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(IceWeakness, -1)}" />
@@ -592,7 +592,7 @@
                                            Grid.Column="0"
                                            Margin="2,0,0,0"
                                            FontSize="12">
-                                    <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.ShiyuDefensePage_ClearTime}" />
+                                    <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.ShiyuDefensePage_ClearTime, Mode=OneTime}" />
                                     <Run Text="{x:Bind local:ShiyuDefensePage.PerformancesTime(Node1.BattleTime)}" />
                                 </TextBlock>
 
@@ -619,7 +619,7 @@
                                             Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                                             Style="{ThemeResource DateTimePickerFlyoutButtonStyle}">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock VerticalAlignment="Center" Text="{x:Bind lang:Lang.ShiyuDefensePage_EnemyDetails}" />
+                                            <TextBlock VerticalAlignment="Center" Text="{x:Bind lang:Lang.ShiyuDefensePage_EnemyDetails, Mode=OneTime}" />
                                             <TextBlock Margin="2,1,0,0"
                                                        VerticalAlignment="Center"
                                                        FontFamily="{ThemeResource SegoeFluentIcons}"
@@ -664,7 +664,7 @@
                                                                         <TextBlock Margin="0,0,8,0"
                                                                                    VerticalAlignment="Center"
                                                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                                                   Text="{x:Bind lang:Lang.ShiyuDefensePage_Weakness}" />
+                                                                                   Text="{x:Bind lang:Lang.ShiyuDefensePage_Weakness, Mode=OneTime}" />
                                                                         <Image Width="20"
                                                                                Source="ms-appx:///Assets/Image/attribute-ice-icon.5c85742d.png"
                                                                                Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(IceWeakness, 1)}" />
@@ -690,7 +690,7 @@
                                                                         <TextBlock Margin="0,0,8,0"
                                                                                    VerticalAlignment="Center"
                                                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                                                   Text="{x:Bind lang:Lang.ShiyuDefensePage_Resistance}" />
+                                                                                   Text="{x:Bind lang:Lang.ShiyuDefensePage_Resistance, Mode=OneTime}" />
                                                                         <Image Width="20"
                                                                                Source="ms-appx:///Assets/Image/attribute-ice-icon.5c85742d.png"
                                                                                Visibility="{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(IceWeakness, -1)}" />
@@ -849,7 +849,7 @@
                                            Grid.Column="3"
                                            Margin="2,0,0,0"
                                            FontSize="12">
-                                    <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.ShiyuDefensePage_ClearTime}" />
+                                    <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.ShiyuDefensePage_ClearTime, Mode=OneTime}" />
                                     <Run Text="{x:Bind local:ShiyuDefensePage.PerformancesTime(Node2.BattleTime)}" />
                                 </TextBlock>
 
@@ -870,7 +870,7 @@
                 <Grid>
                     <!--  统计周期  -->
                     <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}">
-                        <Run Text="{x:Bind lang:Lang.ForgottenHallPage_Period}" />
+                        <Run Text="{x:Bind lang:Lang.ForgottenHallPage_Period, Mode=OneTime}" />
                         <Run Text="" />
                         <Run Text="{x:Bind CurrentShiyuDefenseV2.BeginTime.LocalDateTime.ToString('yyyy/MM/dd', x:Null)}" />
                         <Run Text=" - " />
@@ -896,7 +896,7 @@
                     <Grid>
 
                         <StackPanel>
-                            <TextBlock FontWeight="Bold" Text="{x:Bind lang:Lang.ShiyuDefensePage_CriticalNodeFifthFrontier}" />
+                            <TextBlock FontWeight="Bold" Text="{x:Bind lang:Lang.ShiyuDefensePage_CriticalNodeFifthFrontier, Mode=OneTime}" />
                             <StackPanel Orientation="Horizontal" Spacing="12">
                                 <TextBlock FontSize="28"
                                            FontWeight="Bold"
@@ -930,7 +930,7 @@
                                    FontSize="12"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                    Visibility="{x:Bind CurrentShiyuDefenseV2.Brief.BattleTime, Converter={StaticResource Int32NotZeroToVisibilityConverter}}">
-                            <Run Text="{x:Bind lang:Lang.ShiyuDefensePage_ClearTime}" />
+                            <Run Text="{x:Bind lang:Lang.ShiyuDefensePage_ClearTime, Mode=OneTime}" />
                             <Run Text="{x:Bind local:ShiyuDefensePage.PerformancesTime(CurrentShiyuDefenseV2.Brief.BattleTime)}" />
                         </TextBlock>
 
@@ -986,7 +986,7 @@
                                                 Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                                                 Style="{ThemeResource DateTimePickerFlyoutButtonStyle}">
                                             <StackPanel Orientation="Horizontal">
-                                                <TextBlock VerticalAlignment="Center" Text="{x:Bind lang:Lang.ShiyuDefensePage_FrontierEffects}" />
+                                                <TextBlock VerticalAlignment="Center" Text="{x:Bind lang:Lang.ShiyuDefensePage_FrontierEffects, Mode=OneTime}" />
                                                 <TextBlock Margin="2,1,0,0"
                                                            VerticalAlignment="Center"
                                                            FontFamily="{ThemeResource SegoeFluentIcons}"
@@ -1013,7 +1013,7 @@
                                                    FontSize="12"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                    Visibility="{x:Bind BattleTime, Converter={StaticResource Int32NotZeroToVisibilityConverter}}">
-                                            <Run Text="{x:Bind lang:Lang.ShiyuDefensePage_ClearTime}" />
+                                            <Run Text="{x:Bind lang:Lang.ShiyuDefensePage_ClearTime, Mode=OneTime}" />
                                             <Run Text="{x:Bind local:ShiyuDefensePage.PerformancesTime(BattleTime)}" />
                                         </TextBlock>
                                         <!--  通关时刻  -->
@@ -1021,7 +1021,7 @@
                                                    FontSize="12"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                    Visibility="{x:Bind local:ShiyuDefensePage.ChallengeTimeVisibility(ChallengeTime)}">
-                                            <Run Text="{x:Bind lang:Lang.ClearedAt}" />
+                                            <Run Text="{x:Bind lang:Lang.ClearedAt, Mode=OneTime}" />
                                             <Run Text="{x:Bind ChallengeTime.ToString('yyyy-MM-dd HH:mm:ss', x:Null)}" />
                                         </TextBlock>
                                     </StackPanel>
@@ -1180,7 +1180,7 @@
                     <!--  通关评分  -->
                     <Grid>
                         <StackPanel>
-                            <TextBlock FontWeight="Bold" Text="{x:Bind lang:Lang.ShiyuDefensePage_CriticalNodeFourthFrontier}" />
+                            <TextBlock FontWeight="Bold" Text="{x:Bind lang:Lang.ShiyuDefensePage_CriticalNodeFourthFrontier, Mode=OneTime}" />
                             <!--  buff  -->
                             <Button Margin="-2,2,0,0"
                                     Padding="2"
@@ -1188,7 +1188,7 @@
                                     Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                                     Style="{ThemeResource DateTimePickerFlyoutButtonStyle}">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock VerticalAlignment="Center" Text="{x:Bind lang:Lang.ShiyuDefensePage_FrontierEffects}" />
+                                    <TextBlock VerticalAlignment="Center" Text="{x:Bind lang:Lang.ShiyuDefensePage_FrontierEffects, Mode=OneTime}" />
                                     <TextBlock Margin="2,1,0,0"
                                                VerticalAlignment="Center"
                                                FontFamily="{ThemeResource SegoeFluentIcons}"
@@ -1253,7 +1253,7 @@
                                     <TextBlock Margin="2,0,0,0"
                                                FontSize="12"
                                                Visibility="{x:Bind BattleTime, Converter={StaticResource Int32NotZeroToVisibilityConverter}}">
-                                        <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.ShiyuDefensePage_ClearTime}" />
+                                        <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.ShiyuDefensePage_ClearTime, Mode=OneTime}" />
                                         <Run Text="{x:Bind local:ShiyuDefensePage.PerformancesTime(BattleTime)}" />
                                     </TextBlock>
 

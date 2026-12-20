@@ -1,4 +1,5 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using Starward.Helpers;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.WinUI;
@@ -87,21 +88,67 @@ public sealed partial class LauncherConfigView : UserControl
     [RelayCommand]
     public void GoBack()
     {
-        if (ReservationViewLoad && ReservationView.IsHitTestVisible)
+        if (ReservationViewLoad && ReservationView is { IsHitTestVisible: true })
         {
-            ReservationContent = null;
-            ReservationView.SelectedMedia = null;
-            ReservationView.IsHitTestVisible = false;
-            ReservationView.Opacity = 0;
+            CloseReservationDetails();
         }
         else
         {
-            this.Opacity = 0;
-            this.IsHitTestVisible = false;
-            ReservationViewLoad = false;
-            CloseGameInfoGrid();
-            TeachingTip_FindGames.IsOpen = false;
+            Close();
         }
+    }
+
+    private WeakReference<Control>? _returnFocus;
+    private FocusState _returnFocusState;
+
+    public void Open(Control? trigger)
+    {
+        if (Visibility != Visibility.Visible && trigger is not null)
+        {
+            _returnFocus = new(trigger);
+            _returnFocusState = trigger.FocusState == FocusState.Unfocused ? FocusState.Programmatic : trigger.FocusState;
+        }
+        IsEnabled = true;
+        Visibility = Visibility.Visible;
+        Opacity = 1;
+        IsHitTestVisible = true;
+        ShowGameInfosIfNoGames();
+        PlusMotion.Reveal(Grid_InstalledGames, MotionPreferences.Duration(270, 120), 0, 12);
+        OverviewTabs.SelectedIndex = Math.Clamp(AppConfig.GetValue(0, "OverviewTab"), 0, 3);
+        UpdateOverview();
+    }
+
+    public void Close()
+    {
+        PlusMotion.Settle(Grid_InstalledGames);
+        OverviewPanel.Stop();
+        // x:Load may never have created this view. Release any existing media
+        // before unloading the lazy child and collapsing the catalogue.
+        CloseReservationDetails();
+        ReservationViewLoad = false;
+        // Opacity and hit testing do not remove descendants from keyboard navigation.
+        // Disable and collapse the entire panel before returning focus to its trigger.
+        Opacity = 0;
+        IsHitTestVisible = false;
+        IsEnabled = false;
+        Visibility = Visibility.Collapsed;
+        CloseGameInfoGrid();
+        TeachingTip_FindGames.IsOpen = false;
+        if (_returnFocus is not null && _returnFocus.TryGetTarget(out var trigger) && trigger.IsLoaded && trigger.IsEnabled && trigger.Visibility == Visibility.Visible)
+            trigger.Focus(_returnFocusState);
+        _returnFocus = null;
+    }
+
+    private void CloseReservationDetails()
+    {
+        if (ReservationView is { } reservationView)
+        {
+            reservationView.SelectedMedia = null;
+            reservationView.IsHitTestVisible = false;
+            reservationView.IsEnabled = false;
+            reservationView.Opacity = 0;
+        }
+        ReservationContent = null;
     }
 
 
@@ -126,7 +173,8 @@ public sealed partial class LauncherConfigView : UserControl
             if (!AppConfig.ShownFindGamesTip)
             {
                 await Task.Delay(1000);
-                TeachingTip_FindGames.IsOpen = true;
+                if (IsLoaded && Visibility == Visibility.Visible && IsEnabled)
+                    TeachingTip_FindGames.IsOpen = true;
             }
         }
         catch { }
@@ -160,7 +208,7 @@ public sealed partial class LauncherConfigView : UserControl
             {
                 XamlRoot = this.XamlRoot,
             };
-            await dialog.ShowAsync();
+            await dialog.ShowWithMotionAsync();
             if (dialog.EnabledLauncherChanged)
             {
                 CloseGameInfoGrid();
@@ -192,7 +240,7 @@ public sealed partial class LauncherConfigView : UserControl
             {
                 XamlRoot = this.XamlRoot,
             };
-            await dialog.ShowAsync();
+            await dialog.ShowWithMotionAsync();
             if (dialog.GameInstallPathChanged)
             {
                 await UpdateInstalledGamesAsync();
@@ -220,7 +268,8 @@ public sealed partial class LauncherConfigView : UserControl
             List<InstalledGameModel> models = await GetInstalledGameModelsAsync(cancellation);
             cancellation.ThrowIfCancellationRequested();
             InstalledGames = new(models);
-            await Parallel.ForEachAsync(models, cancellation, UpdateGameResourceDatabaseAsync);
+            UpdateOverview();
+            await Parallel.ForEachAsync(models, new ParallelOptions { CancellationToken = cancellation, MaxDegreeOfParallelism = 2 }, UpdateGameResourceDatabaseAsync);
             await UpdateHardLinkSharedSizeAsync(models, cancellation);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
@@ -250,7 +299,12 @@ public sealed partial class LauncherConfigView : UserControl
                         continue;
                     }
                     GameInfo? gameInfo = await _hoYoPlayService.GetGameInfoAsync(gameId, cancellation);
-                    long size = new DirectoryInfo(item.InstallPath).EnumerateFiles("*", SearchOption.AllDirectories).Sum(x => x.Length);
+                    long size = 0;
+                    foreach (var file in new DirectoryInfo(item.InstallPath).EnumerateFiles("*", SearchOption.AllDirectories))
+                    {
+                        cancellation.ThrowIfCancellationRequested();
+                        size += file.Length;
+                    }
                     InstalledGameModel model = new()
                     {
                         GameId = gameId,
@@ -263,6 +317,7 @@ public sealed partial class LauncherConfigView : UserControl
                         LauncherName = launcher.Name,
                         LauncherIcon = launcher.SmallIcon,
                         SizeText = $"{size / GB:F2} GB",
+                        StorageBytes = size,
                     };
                     if (gameInfo?.GameServerConfigs?.FirstOrDefault(x => x.GameId == item.GameId) is GameServerConfig serverConfig)
                     {
@@ -272,6 +327,8 @@ public sealed partial class LauncherConfigView : UserControl
                 }
             }
         }, cancellation);
+        double total = models.Sum(x => (double)x.StorageBytes);
+        foreach (var model in models) model.StoragePercent = total > 0 ? model.StorageBytes / total * 100 : 0;
         return models;
     }
 
@@ -452,7 +509,7 @@ public sealed partial class LauncherConfigView : UserControl
     private List<(string Path, long LastWriteTime, long Size, Kernel32.FILE_ID_128 FileId)> GetFilesFromFolder(string path, CancellationToken cancellation)
     {
         List<(string Path, long LastWriteTime, long Size, Kernel32.FILE_ID_128 FileId)> files = new();
-        List<string> folders = [path, .. Directory.EnumerateDirectories(path, "*", SearchOption.AllDirectories)];
+        IEnumerable<string> folders = new[] { path }.Concat(Directory.EnumerateDirectories(path, "*", SearchOption.AllDirectories));
 
         const int bufferSize = 64 * 1024;
         nint buffer = Marshal.AllocHGlobal(bufferSize);
@@ -567,9 +624,9 @@ public sealed partial class LauncherConfigView : UserControl
                     ShowGameIntroduction();
                     await Task.Delay(100, token);
                     _lastGameDisplayGrid = (GridView_GameInfos.ContainerFromIndex(0) as GridViewItem)?.ContentTemplateRoot as Grid;
-                    (_lastGameDisplayGrid?.Resources["ProgressStoryboard"] as Storyboard)?.Begin();
-                    (_lastGameDisplayGrid?.FindName("Rectangle_BorderAnimation") as Rectangle)?.Opacity = 1;
+                    if (_lastGameDisplayGrid is { } firstCard) GameCardMotion.Attach(firstCard).Select(true);
                     Grid_InstalledGames.Visibility = Visibility.Collapsed;
+                    OverviewPanel.Stop();
                 }
                 if (GameInfos.Count > 8)
                 {
@@ -592,6 +649,45 @@ public sealed partial class LauncherConfigView : UserControl
 
 
     private Grid? _lastGameDisplayGrid;
+    private void OverviewTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (OverviewPanel is null || StorageList is null) return;
+        AppConfig.SetValue(OverviewTabs.SelectedIndex, "OverviewTab");
+        UpdateOverview();
+        if (OverviewTabs.SelectedIndex == 0) PlusMotion.Reveal(StorageList, MotionPreferences.Duration(160, 80), 0, 4);
+    }
+
+    private void UpdateOverview()
+    {
+        if (OverviewPanel is null) return;
+        bool storage = OverviewTabs.SelectedIndex == 0;
+        CompareTime.Visibility = OverviewTabs.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
+        OverviewHint.Visibility = OverviewTabs.SelectedIndex == 3 ? Visibility.Visible : Visibility.Collapsed;
+        StorageSummary.Opacity = storage ? 1 : 0;
+        StorageList.Visibility = storage ? Visibility.Visible : Visibility.Collapsed;
+        OverviewPanel.Visibility = storage ? Visibility.Collapsed : Visibility.Visible;
+        if (Visibility != Visibility.Visible || Grid_InstalledGames.Visibility != Visibility.Visible || !IsEnabled)
+        {
+            OverviewPanel.Stop();
+            return;
+        }
+        OverviewPanel.Show(InstalledGames?.ToArray() ?? [], OverviewTabs.SelectedIndex);
+    }
+
+    private async void CompareTime_Click(object sender, RoutedEventArgs e)
+    {
+        try { await PlayTime.PlayTimeComparison.ShowAsync(XamlRoot, InstalledGames?.ToArray() ?? []); }
+        catch (Exception ex) { InAppToast.MainWindow?.Error(ex); }
+    }
+
+    private async void RefreshOverview_Click(object sender, RoutedEventArgs e)
+    {
+        if (OverviewTabs.SelectedIndex == 0) await UpdateInstalledGamesAsync();
+        else await OverviewPanel.RefreshAsync(true);
+    }
+    private void GameCard_Loaded(object sender, RoutedEventArgs e) { if (sender is Grid grid) GameCardMotion.Attach(grid); }
+    private void GameCard_GotFocus(object sender, RoutedEventArgs e) => Grid_GameDisplay_PointerEntered(sender, null!);
+    private void GameCard_LostFocus(object sender, RoutedEventArgs e) => Grid_GameDisplay_PointerExited(sender, null!);
 
 
     private void Grid_GameDisplay_PointerEntered(object sender, PointerRoutedEventArgs e)
@@ -607,9 +703,8 @@ public sealed partial class LauncherConfigView : UserControl
             {
                 SelectedGameInfo = model.GameInfo;
                 ShowGameIntroduction();
-                (grid.Resources["ProgressStoryboard"] as Storyboard)?.Begin();
-                (grid?.FindName("Rectangle_BorderAnimation") as Rectangle)?.Opacity = 1;
-                (_lastGameDisplayGrid?.FindName("Rectangle_BorderAnimation") as Rectangle)?.Opacity = 0;
+                GameCardMotion.Attach(grid).Select(true);
+                if (_lastGameDisplayGrid is { IsLoaded: true } previous) GameCardMotion.Attach(previous).Select(false);
                 _lastGameDisplayGrid = grid;
             }
         }
@@ -623,7 +718,7 @@ public sealed partial class LauncherConfigView : UserControl
             (grid.FindName("CachedImage_Logo") as UIElement)?.Opacity = 1;
             (grid.FindName("Border_Mask") as UIElement)?.Opacity = 0;
             (grid.FindName("StackPanel_ViewDetails") as UIElement)?.Opacity = 0;
-            (grid.FindName("StackPanel_ViewDetails") as UIElement)?.Translation = new Vector3(0, 12, 0);
+            (grid.FindName("StackPanel_ViewDetails") as UIElement)?.Translation = new Vector3(0, MotionPreferences.Enabled ? MotionPreferences.Full ? 12 : 3 : 0, 0);
         }
     }
 
@@ -631,10 +726,12 @@ public sealed partial class LauncherConfigView : UserControl
     [RelayCommand]
     private void CloseGameInfoGrid()
     {
+        _lastGameDisplayGrid = null;
         GameInfos = null;
         ListView_LauncherConfig.SelectedItem = null;
         Grid_Background.Opacity = 0;
         Grid_InstalledGames.Visibility = Visibility.Visible;
+        if (Visibility == Visibility.Visible) UpdateOverview();
     }
 
 
@@ -696,6 +793,7 @@ public sealed partial class LauncherConfigView : UserControl
                         ReservationContent = content;
                         ReservationViewLoad = true;
                         ReservationView.HomePageUrl = model.GameInfo.Reservation?.Link;
+                        ReservationView.IsEnabled = true;
                         ReservationView.IsHitTestVisible = true;
                         ReservationView.Opacity = 1;
                         await Task.Delay(100);

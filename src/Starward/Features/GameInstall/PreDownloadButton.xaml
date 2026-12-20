@@ -135,65 +135,194 @@
 
         <!--  下载进度  -->
         <Popup x:Name="Popup_DownloadProgress"
-               DesiredPlacement="Top"
-               PlacementTarget="{x:Bind Grid_Root}">
-            <Border MinWidth="200"
-                    MaxWidth="240"
-                    Padding="20,12,20,12"
-                    Background="{ThemeResource ControlOnImageFillColorDefaultBrush}"
-                    CornerRadius="8">
-                <StackPanel>
-                    <!--  下载状态  -->
-                    <TextBlock FontSize="14"
-                               FontWeight="Bold"
-                               Text="{x:Bind InstallStateText}" />
+               Closed="ProgressPopup_Closed">
+            <ScrollViewer x:Name="ProgressViewport" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <Grid x:Name="ProgressSurface" MinWidth="260"
+                  Width="300"
+                  Style="{StaticResource DownloadProgressSurfaceStyle}"
+                  KeyDown="ProgressSurface_KeyDown">
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <ScrollViewer x:Name="DownloadDetailsScroll" Visibility="Collapsed" MaxHeight="300" Margin="0,0,0,12"><local:DownloadDetailsView x:Name="DownloadDetails"/></ScrollViewer>
+                <StackPanel Grid.Row="1" MinWidth="200">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6" Margin="0,0,0,6">
+                        <Button x:Name="DownloadSettingsButton" Padding="6" MinWidth="28" MinHeight="28" AutomationProperties.Name="下载显示设置" ToolTipService.ToolTip="下载显示设置">
+                            <FontIcon Glyph="&#xE713;" FontSize="13"/>
+                            <Button.Flyout>
+                                <Flyout x:Name="DownloadSettings" Placement="TopEdgeAlignedRight" Opening="DownloadSettings_Opening" Closed="DownloadSettings_Closed">
+                                    <StackPanel Width="220" Spacing="12">
+                                        <TextBlock Text="下载显示设置" FontWeight="SemiBold"/>
+                                        <ComboBox x:Name="SpeedUnit" Header="速率单位" HorizontalAlignment="Stretch" SelectionChanged="SpeedUnit_SelectionChanged" AutomationProperties.Name="速度显示单位">
+                            <ComboBoxItem Content="MB/s"/><ComboBoxItem Content="KB/s"/><ComboBoxItem Content="Mbps"/>
+                                        </ComboBox>
+                                        <ComboBox x:Name="DisplayRefreshRate" Header="数据更新速度" HorizontalAlignment="Stretch" SelectionChanged="DisplayRefreshRate_SelectionChanged">
+                                            <ComboBoxItem Content="快速 · 0.5 秒"/><ComboBoxItem Content="标准 · 1 秒"/><ComboBoxItem Content="慢速 · 2 秒"/>
+                                        </ComboBox>
+                                        <TextBlock Text="调整图表和详情数据的显示频率" FontSize="11" TextWrapping="Wrap" Opacity="0.7"/>
+                                    </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                        <Button x:Name="DownloadDetailsButton" IsEnabled="{x:Bind CanShowDownloadDetails}" Click="ToggleDownloadDetails_Click" Padding="6" MinWidth="28" MinHeight="28" AutomationProperties.Name="展开或收起下载详情"><FontIcon x:Name="DetailsChevron" Glyph="&#xE70E;" FontSize="11"/></Button>
+                    </StackPanel>
+                    <!--  操作 / 进度 / 步骤与状态 / 剩余时间  -->
+                    <Grid ColumnSpacing="8" RowSpacing="2">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <!--  当前操作  -->
+                        <TextBlock Grid.Row="0"
+                                   Grid.Column="0"
+                                   FontSize="14"
+                                   FontWeight="Bold"
+                                   IsTextScaleFactorEnabled="False"
+                                   Text="{x:Bind InstallOperationText}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <!--  进度百分比  -->
+                        <TextBlock Grid.Row="0"
+                                   Grid.Column="1"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Bottom"
+                                   FontSize="12"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   IsTextScaleFactorEnabled="False"
+                                   Text="{x:Bind ProgressPercentText}"
+                                   Visibility="{x:Bind ProgressPercentText, Converter={StaticResource ObjectToVisibilityConverter}}" />
+                        <!--  第几步 · 当前状态  -->
+                        <TextBlock Grid.Row="1"
+                                   Grid.Column="0"
+                                   FontSize="12"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   IsTextScaleFactorEnabled="False"
+                                   Text="{x:Bind InstallStepPhaseText}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <!--  剩余时间  -->
+                        <StackPanel Grid.Row="1"
+                                    Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    Spacing="4"
+                                    Visibility="{x:Bind RemainTimeText, Converter={StaticResource ObjectToVisibilityConverter}}">
+                            <FontIcon VerticalAlignment="Center"
+                                      FontSize="12"
+                                      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                      Glyph="&#xE917;"
+                                      IsTextScaleFactorEnabled="False" />
+                            <TextBlock FontSize="12"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       IsTextScaleFactorEnabled="False"
+                                       Text="{x:Bind RemainTimeText}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <ProgressBar Margin="0,7,0,0" Height="3" Value="{x:Bind ProgressRingValue}" IsIndeterminate="{x:Bind InstallProgressIsIndeterminate}"/>
+
                     <!--  下载进度  -->
                     <StackPanel Margin="0,8,0,0"
                                 Orientation="Horizontal"
-                                Spacing="8"
+                                Spacing="4"
                                 Visibility="{x:Bind DownloadBytesText, Converter={StaticResource ObjectToVisibilityConverter}}">
-                        <FontIcon FontSize="14"
+                        <FontIcon FontSize="12"
                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                  Glyph="&#xF012;" />
+                                  Glyph="&#xE945;"
+                                  IsTextScaleFactorEnabled="False" />
                         <TextBlock FontSize="12"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   IsTextScaleFactorEnabled="False"
+                                   Text="{x:Bind lang:Lang.SettingPage_Download}" />
+                    </StackPanel>
+                    <Grid Margin="16,2,0,0"
+                          ColumnSpacing="6"
+                          Visibility="{x:Bind DownloadBytesText, Converter={StaticResource ObjectToVisibilityConverter}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0"
+                                   FontSize="12"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   IsTextScaleFactorEnabled="False"
                                    Text="{x:Bind DownloadBytesText}" />
-                    </StackPanel>
-                    <!--  速度  -->
-                    <StackPanel Margin="0,4,0,0"
-                                Orientation="Horizontal"
-                                Spacing="8"
-                                Visibility="{x:Bind DownloadSpeedText, Converter={StaticResource ObjectToVisibilityConverter}}">
-                        <FontIcon FontSize="14"
-                                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                  Glyph="&#xEC4A;" />
-                        <TextBlock FontSize="12"
+                        <TextBlock Grid.Column="1"
+                                   HorizontalAlignment="Right"
+                                   FontSize="12"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                   Text="{x:Bind DownloadSpeedText}" />
-                    </StackPanel>
-                    <!--  剩余时间  -->
-                    <StackPanel Margin="0,4,0,0"
-                                Orientation="Horizontal"
-                                Spacing="8"
-                                Visibility="{x:Bind RemainTimeText, Converter={StaticResource ObjectToVisibilityConverter}}">
-                        <FontIcon FontSize="14"
+                                   IsTextScaleFactorEnabled="False"
+                                   Text="{x:Bind DownloadSpeedText}"
+                                   Visibility="{x:Bind DownloadSpeedText, Converter={StaticResource ObjectToVisibilityConverter}}" />
+                    </Grid>
+
+                    <!--  安装 / 校验进度  -->
+                    <Grid Margin="0,8,0,0"
+                          ColumnSpacing="6"
+                          Visibility="{x:Bind InstallBytesText, Converter={StaticResource ObjectToVisibilityConverter}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <FontIcon Grid.Column="0"
+                                  FontSize="12"
                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                  Glyph="&#xE917;" />
-                        <TextBlock FontSize="12"
+                                  Glyph="&#xE8B7;"
+                                  IsTextScaleFactorEnabled="False" />
+                        <TextBlock Grid.Column="1"
+                                   FontSize="12"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                   Text="{x:Bind RemainTimeText}" />
-                    </StackPanel>
+                                   IsTextScaleFactorEnabled="False"
+                                   Text="{x:Bind InstallBytesLabel}" />
+                        <TextBlock Grid.Column="2"
+                                   FontSize="12"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   IsTextScaleFactorEnabled="False"
+                                   Text="{x:Bind InstallBytesText}" />
+                    </Grid>
+
+                    <!--  硬链接  -->
+                    <Grid Margin="0,8,0,0"
+                          ColumnSpacing="6"
+                          Visibility="{x:Bind HardLinkBytesText, Converter={StaticResource ObjectToVisibilityConverter}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <FontIcon Grid.Column="0"
+                                  FontSize="12"
+                                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                  Glyph="&#xE71B;"
+                                  IsTextScaleFactorEnabled="False" />
+                        <TextBlock Grid.Column="1"
+                                   FontSize="12"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   IsTextScaleFactorEnabled="False"
+                                   Text="{x:Bind lang:Lang.LauncherPage_HardLink}" />
+                        <TextBlock Grid.Column="2"
+                                   FontSize="12"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   IsTextScaleFactorEnabled="False"
+                                   Text="{x:Bind HardLinkBytesText}" />
+                    </Grid>
+
                     <!--  错误信息  -->
                     <TextBlock Margin="0,8,0,0"
                                FontSize="12"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                               IsTextScaleFactorEnabled="False"
                                MaxLines="3"
                                Text="{x:Bind ErrorMessage}"
+                               TextTrimming="CharacterEllipsis"
                                TextWrapping="Wrap"
                                Visibility="{x:Bind ErrorMessage, Converter={StaticResource ObjectToVisibilityConverter}}" />
 
                 </StackPanel>
-            </Border>
+            </Grid>
+            </ScrollViewer>
 
         </Popup>
 

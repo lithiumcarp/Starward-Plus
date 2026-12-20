@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
@@ -59,18 +59,95 @@ public sealed partial class MainView : UserControl
     public MainView()
     {
         Current = this;
-        this.InitializeComponent();
-        InitializeMainView();
+        try
+        {
+            this.InitializeComponent();
+            InitializeMainView();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Construct Plus MainView: {Detail}", ex.ToString());
+            throw;
+        }
+    }
+
+    private readonly NavigationRequestState _navigation = new();
+    private IDisposable? _feedbackScope;
+    private string? _lastNavigationGame;
+    private int _lastNavigationOrder;
+    internal FrameworkElement MotionContentHost => ContentMotionHost;
+    private readonly SceneFocusState _sceneFocus = new();
+    private BackgroundFocusMotion? _backgroundFocus;
+    private BackgroundFocusMotion? _dialogFocus;
+    internal IDisposable AcquireDialogFocus() => _sceneFocus.Acquire();
+    internal bool SceneFocused => _sceneFocus.Focused;
+    internal bool FocusBlurAvailable => _backgroundFocus?.BlurAvailable == true && _dialogFocus?.BlurAvailable == true;
+    private void UpdateSceneFocus()
+    {
+        _backgroundFocus?.Set(_sceneFocus.PageFocused);
+        _dialogFocus?.Set(_sceneFocus.DialogFocused);
+        AppBackground.SetDepth(_sceneFocus.Focused);
+    }
+    private static int NavigationOrder(Type page) => page.Name switch
+    {
+        nameof(BlankPage) or nameof(GameLauncherPage) => 0,
+        nameof(ScreenshotPage) => 1, nameof(GachaLogPage) => 2,
+        nameof(GameRecordPage) => 3, nameof(SelfQueryPage) => 4,
+        nameof(GenshinBeyondGachaPage) => 5, _ => 6,
+    };
+    private bool IsWithinPage(DependencyObject? item)
+    {
+        while (item is not null)
+        {
+            if (ReferenceEquals(item, MainView_Frame)) return true;
+            item = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(item);
+        }
+        return false;
+    }
+    private void OnMotionLoaded(object sender, RoutedEventArgs e)
+    {
+        _backgroundFocus ??= new BackgroundFocusMotion(Border_OverlayMask);
+        // ContentDialog supplies its own smoke layer; add only a gentle tint
+        // here, above all main-view content and below the dialog's popup.
+        _dialogFocus ??= new BackgroundFocusMotion(DialogFocusHost, 32);
+        _sceneFocus.Changed -= UpdateSceneFocus;
+        _sceneFocus.Changed += UpdateSceneFocus;
+        _backgroundFocus.Set(_sceneFocus.PageFocused, false);
+        _dialogFocus.Set(_sceneFocus.DialogFocused, false);
+        AppBackground.SetDepth(_sceneFocus.Focused, false);
+        _feedbackScope ??= PlusMotion.Attach(this);
+        MotionPreferences.Changed -= OnMotionChanged;
+        MotionPreferences.Changed += OnMotionChanged;
+        OnMotionChanged(null, EventArgs.Empty);
+    }
+    private void OnMotionChanged(object? sender, EventArgs e)
+    {
+        PlusMotion.Settle(ContentMotionHost);
+        LauncherConfigView.OpacityTransition = MotionPreferences.Enabled ? new ScalarTransition { Duration = MotionPreferences.Duration(230, 110) } : null;
+    }
+    private void OnMotionUnloaded(object sender, RoutedEventArgs e)
+    {
+        _sceneFocus.Changed -= UpdateSceneFocus;
+        _backgroundFocus?.Dispose(); _backgroundFocus = null;
+        _dialogFocus?.Dispose(); _dialogFocus = null;
+        MotionPreferences.Changed -= OnMotionChanged;
+        _feedbackScope?.Dispose();
+        _feedbackScope = null;
+        PlusMotion.Settle(ContentMotionHost);
+        _navigation.Invalidate();
     }
 
 
 
     private void InitializeMainView()
     {
+        LauncherConfigView.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
+            _sceneFocus.Overview = LauncherConfigView.Visibility == Visibility.Visible);
         this.Loaded += MainView_Loaded;
+        this.Loaded += OnMotionLoaded;
+        this.Unloaded += OnMotionUnloaded;
         WeakReferenceMessenger.Default.Register<MainViewNavigateMessage>(this, OnMainViewNavigateMessageReceived);
         WeakReferenceMessenger.Default.Register<BH3GlobalGameServerChangedMessage>(this, OnBH3GlobalGameServerChanged);
-        WeakReferenceMessenger.Default.Register<MainWindowStateChangedMessage>(this, (_, _) => _ = CheckUpdateOrShowRecentUpdateContentAsync());
         WeakReferenceMessenger.Default.Register<EnabledLauncherConfigChangedMessage>(this, OnEnabledLauncherConfigChanged);
         GameId? gameId = GameSwitcher.CurrentGameIcon?.GameId;
         if (gameId?.GameBiz == GameBiz.bh3_global)
@@ -98,8 +175,6 @@ public sealed partial class MainView : UserControl
     {
         CheckSystemProxy();
         HotkeyManager.InitializeHotkey(this.XamlRoot.GetWindowHandle());
-        _ = CheckUpdateOrShowRecentUpdateContentAsync();
-        LogUploadService.Start();
         if (AppConfig.EnableGamepadController)
         {
             await Task.Delay(1000);
@@ -165,18 +240,15 @@ public sealed partial class MainView : UserControl
     [RelayCommand]
     private void ShowLauncherConfigView()
     {
-        LauncherConfigView.Visibility = Visibility.Visible;
-        LauncherConfigView.Opacity = 1;
-        LauncherConfigView.IsHitTestVisible = true;
-        LauncherConfigView.ShowGameInfosIfNoGames();
+        var trigger = XamlRoot is null ? null : Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) as Control;
+        LauncherConfigView.Open(trigger);
     }
 
 
 
     private void HideLauncherConfigView()
     {
-        LauncherConfigView.GoBack();
-        LauncherConfigView.GoBack();
+        LauncherConfigView.Close();
     }
 
 
@@ -275,12 +347,12 @@ public sealed partial class MainView : UserControl
                 }
             }
         }
-        catch { }
+        catch (Exception ex) { _logger.LogError(ex, "Navigate from main navigation item"); }
     }
 
 
 
-    private void NavigateTo(Type? page, object? param = null, NavigationTransitionInfo? infoOverride = null)
+    internal void NavigateTo(Type? page, object? param = null, NavigationTransitionInfo? infoOverride = null)
     {
         page ??= typeof(GameLauncherPage);
         if (page.Name is nameof(BlankPage) && CurrentGameId is null)
@@ -295,15 +367,28 @@ public sealed partial class MainView : UserControl
         {
             MainView_NavigationView.SelectedItem = NavigationViewItem_Launcher;
         }
-        MainView_Frame.Navigate(page, param ?? CurrentGameId, infoOverride);
-        if (page.Name is nameof(BlankPage) or nameof(GameLauncherPage))
-        {
-            Border_OverlayMask.Opacity = 0;
-        }
-        else
-        {
-            Border_OverlayMask.Opacity = 1;
-        }
+        object? parameter = param ?? CurrentGameId;
+        if (!_navigation.Request(page.FullName!, parameter?.ToString())) return;
+        bool gameChanged = _lastNavigationGame != CurrentGameId?.ToString();
+        int order = NavigationOrder(page);
+        int direction = order < _lastNavigationOrder ? -1 : 1;
+        _lastNavigationOrder = order;
+        _lastNavigationGame = CurrentGameId?.ToString();
+        MainView_NavigationView.SelectedItem = page == typeof(SettingPage)
+            ? MainView_NavigationView.SettingsItem
+            : MainView_NavigationView.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(x => x.Tag as string == page.Name);
+        bool moveFocus = XamlRoot is not null && IsWithinPage(Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) as DependencyObject);
+        PlusMotion.Settle(ContentMotionHost);
+        MainView_Frame.Navigate(page, parameter, new SuppressNavigationTransitionInfo());
+        _sceneFocus.PageFocused = MainView_Frame.Content is not BlankPage and not GameLauncherPage;
+        if (page != typeof(GameLauncherPage)) PlusMotion.Enter(ContentMotionHost, gameChanged, direction);
+        if (moveFocus && MainView_Frame.Content is FrameworkElement content)
+            content.DispatcherQueue.TryEnqueue(() =>
+            {
+                if (ReferenceEquals(MainView_Frame.Content, content) && content.IsLoaded
+                    && Microsoft.UI.Xaml.Input.FocusManager.FindFirstFocusableElement(content) is Control target)
+                    target.Focus(FocusState.Programmatic);
+            });
     }
 
 
@@ -356,74 +441,6 @@ public sealed partial class MainView : UserControl
     }
 
 
-
-
-    #endregion
-
-
-
-    #region Update
-
-
-    private DateTimeOffset _lastCheckUpdateTime;
-
-    private DateTimeOffset _lastShowUpdateTime;
-
-    private SemaphoreSlim _updateLock = new(1, 1);
-
-
-    private async Task CheckUpdateOrShowRecentUpdateContentAsync()
-    {
-#if DEBUG || DONOT_CHECK_UPDATE
-        return;
-#endif
-#pragma warning disable CS0162 // 检测到无法访问的代码
-        if (!await _updateLock.WaitAsync(0))
-        {
-            return;
-        }
-        await Task.Delay(1000);
-#pragma warning restore CS0162 // 检测到无法访问的代码
-        try
-        {
-            if (_lastCheckUpdateTime == default && NuGetVersion.TryParse(AppConfig.AppVersion, out var appVersion))
-            {
-                _ = NuGetVersion.TryParse(AppConfig.LastAppVersion, out var lastVersion);
-                if (appVersion != lastVersion)
-                {
-                    if (AppConfig.ShowUpdateContentAfterUpdateRestart)
-                    {
-                        new UpdateWindow().Activate();
-                    }
-                    else
-                    {
-                        AppConfig.LastAppVersion = AppConfig.AppVersion;
-                    }
-                    _lastCheckUpdateTime = DateTimeOffset.Now - TimeSpan.FromMinutes(55);
-                    return;
-                }
-            }
-            DateTimeOffset now = DateTimeOffset.Now;
-            if (now - _lastCheckUpdateTime > TimeSpan.FromHours(1))
-            {
-                var release = await AppConfig.GetService<UpdateService>().CheckUpdateAsync(false);
-                _lastCheckUpdateTime = now;
-                if (release != null && now - _lastShowUpdateTime > TimeSpan.FromHours(6) && now.Date != _lastShowUpdateTime.Date)
-                {
-                    new UpdateWindow { NewVersion = release }.Activate();
-                    _lastShowUpdateTime = now;
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Check update");
-        }
-        finally
-        {
-            _updateLock.Release();
-        }
-    }
 
 
     #endregion
@@ -501,16 +518,19 @@ public sealed partial class MainView : UserControl
 
 
     [RelayCommand]
-    public async Task<PassportUserInfoModel?> HypLoginAsync()
+    public Task<PassportUserInfoModel?> HypLoginAsync() =>
+        LoginPassportAsync(CurrentLauncherConfig?.CanLogin == true ? CurrentLauncherConfig.Region : null);
+
+    internal async Task<PassportUserInfoModel?> LoginPassportAsync(ServerRegion? requestedRegion)
     {
         try
         {
-            if (CurrentLauncherConfig?.CanLogin ?? false)
+            if (requestedRegion is { } region)
             {
                 var model = await new HypLoginWindow
                 {
                     ParentWindowHandle = MainWindow.Current.WindowHandle,
-                    ServerRegion = CurrentLauncherConfig.Region
+                    ServerRegion = region
                 }.LoginAsync();
                 if (model is not null)
                 {

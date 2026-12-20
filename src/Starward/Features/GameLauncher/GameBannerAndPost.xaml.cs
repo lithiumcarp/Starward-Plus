@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
@@ -13,6 +13,7 @@ using Starward.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using System.Threading;
 using Vanara.PInvoke;
 using Windows.System;
 
@@ -34,21 +35,37 @@ public sealed partial class GameBannerAndPost : UserControl
 
 
     private readonly GameNoticeService _gameNoticeService = AppConfig.GetService<GameNoticeService>();
+    private readonly Func<GameId, CancellationToken, Task<GameContent?>> _fetchContent;
+    private readonly Func<GameId, CancellationToken, Task<GameContent?>> _refreshContent;
 
+
+    private int _loadVersion;
+    private CancellationTokenSource? _contentCancellation;
+    private bool _suspended;
+    private bool _pointerOverBanner;
+    public bool IsContentLoading { get; set { if (SetProperty(ref field, value)) OnPropertyChanged(nameof(AnimateLoading)); } }
+    public bool AnimateLoading => IsContentLoading && MotionPreferences.Enabled;
+    private void MotionChanged(object? sender, EventArgs e) => OnPropertyChanged(nameof(AnimateLoading));
+    public bool ShowLoadFailure { get; set => SetProperty(ref field, value); }
+    public string? LoadStatusText { get; set => SetProperty(ref field, value); }
+    public string LoadingAccessibilityText => Lang.ResourceManager.GetString("PlusNews_Loading", Lang.Culture) ?? "Loading news";
 
     public GameId CurrentGameId { get; set; }
 
 
 
-    public GameBannerAndPost()
+    public GameBannerAndPost() : this(null) { }
+
+    internal GameBannerAndPost(Func<GameId, CancellationToken, Task<GameContent?>>? fetchContent)
     {
+        _fetchContent = fetchContent ?? _hoYoPlayService.GetGameContentAsync;
+        _refreshContent = fetchContent ?? _hoYoPlayService.RefreshGameContentAsync;
         this.InitializeComponent();
         this.Loaded += GameBannerAndPost_Loaded;
         this.Unloaded += GameBannerAndPost_Unloaded;
         _bannerTimer = DispatcherQueue.CreateTimer();
         _bannerTimer.Interval = TimeSpan.FromSeconds(5);
         _bannerTimer.IsRepeating = true;
-        _bannerTimer.Tick += _bannerTimer_Tick;
     }
 
 
@@ -58,6 +75,17 @@ public sealed partial class GameBannerAndPost : UserControl
 
     private async void GameBannerAndPost_Loaded(object sender, RoutedEventArgs e)
     {
+        ++_loadVersion;
+        MotionPreferences.Changed -= MotionChanged;
+        MotionPreferences.Changed += MotionChanged;
+        _contentCancellation?.Cancel();
+        _contentCancellation?.Dispose();
+        _contentCancellation = null;
+        Opacity = AppConfig.EnableBannerAndPost ? 1 : 0;
+        IsHitTestVisible = AppConfig.EnableBannerAndPost;
+        _pointerOverBanner = false;
+        _bannerTimer.Tick += _bannerTimer_Tick;
+        RuntimeBudget.Changed += UpdateBannerTimer;
         WeakReferenceMessenger.Default.Register<MainWindowStateChangedMessage>(this, OnMainWindowStateChanged);
         WeakReferenceMessenger.Default.Register<GameNoticeWindowClosedMessage>(this, OnGameNoticeWindowClosed);
         WeakReferenceMessenger.Default.Register<GameAnnouncementSettingChangedMessage>(this, OnGameAnnouncementSettingChanged);
@@ -68,11 +96,21 @@ public sealed partial class GameBannerAndPost : UserControl
 
     private void GameBannerAndPost_Unloaded(object sender, RoutedEventArgs e)
     {
+        MotionPreferences.Changed -= MotionChanged;
+        ++_loadVersion;
+        _contentCancellation?.Cancel();
+        _contentCancellation?.Dispose();
+        _contentCancellation = null;
+        IsContentLoading = false;
+        ShowLoadFailure = false;
         WeakReferenceMessenger.Default.UnregisterAll(this);
         _bannerTimer.Stop();
         _bannerTimer.Tick -= _bannerTimer_Tick;
+        RuntimeBudget.Changed -= UpdateBannerTimer;
         Banners = null;
         PostGroups = null;
+        IsGameNoticesAlert = false;
+        ShowBannerAndPost = false;
     }
 
 
@@ -83,10 +121,12 @@ public sealed partial class GameBannerAndPost : UserControl
         {
             if (message.Activate)
             {
-                _bannerTimer.Start();
+                _suspended = false;
+                UpdateBannerTimer();
             }
             else if (message.Hide || message.SessionLock)
             {
+                _suspended = true;
                 _bannerTimer.Stop();
             }
         }
@@ -97,6 +137,7 @@ public sealed partial class GameBannerAndPost : UserControl
 
     private async void OnGameNoticeWindowClosed(object _, GameNoticeWindowClosedMessage message)
     {
+        if (!IsLoaded || XamlRoot is null) return;
         User32.SetForegroundWindow(XamlRoot.GetWindowHandle());
         await UpdateGameNoticeAlertAsync();
     }
@@ -105,7 +146,6 @@ public sealed partial class GameBannerAndPost : UserControl
 
     private async void OnGameAnnouncementSettingChanged(object _, GameAnnouncementSettingChangedMessage message)
     {
-        // 没有设置取消，网络不好时可能会造成状态异常，懒得写了
         if (AppConfig.EnableBannerAndPost)
         {
             ShowBannerAndPost = true;
@@ -121,6 +161,10 @@ public sealed partial class GameBannerAndPost : UserControl
         }
         else
         {
+            ++_loadVersion;
+            _contentCancellation?.Cancel();
+            IsContentLoading = false;
+            ShowLoadFailure = false;
             ShowBannerAndPost = false;
         }
     }
@@ -151,15 +195,15 @@ public sealed partial class GameBannerAndPost : UserControl
         {
             if (value && Banners?.Count > 0 && PostGroups?.Count > 0)
             {
-                _bannerTimer.Start();
+                UpdateBannerTimer();
                 this.Opacity = 1;
                 this.IsHitTestVisible = true;
             }
             else
             {
                 _bannerTimer.Stop();
-                this.Opacity = 0;
-                this.IsHitTestVisible = false;
+                this.Opacity = AppConfig.EnableBannerAndPost && IsLoaded ? 1 : 0;
+                this.IsHitTestVisible = this.Opacity == 1;
             }
         }
     }
@@ -167,24 +211,63 @@ public sealed partial class GameBannerAndPost : UserControl
 
 
 
-    private async Task UpdateGameContentAsync()
+    private async Task UpdateGameContentAsync(bool refresh = false)
     {
-        try
+        var game = CurrentGameId;
+        int version = ++_loadVersion;
+        _contentCancellation?.Cancel();
+        _contentCancellation?.Dispose();
+        _contentCancellation = new();
+        var token = _contentCancellation.Token;
+        ShowLoadFailure = false;
+        IsContentLoading = false;
+        bool IsCurrent() => IsLoaded && version == _loadVersion && game == CurrentGameId && !token.IsCancellationRequested && AppConfig.EnableBannerAndPost;
+        bool HasContent() => Banners?.Count > 0 && PostGroups?.Count > 0;
+        bool ApplyContent(GameContent? content)
         {
-            var content = await _hoYoPlayService.GetGameContentAsync(CurrentGameId);
-            if (content is null || !AppConfig.EnableBannerAndPost)
-            {
-                ShowBannerAndPost = false;
-                return;
-            }
+            if (content is null || (content.GameId is { Id.Length: > 0 } owner && owner != game) ||
+                content.Banners?.Count is not > 0 || content.Posts?.Count is not > 0) return false;
             Banners = content.Banners;
             PostGroups = GamePostGroup.FromGameContent(content);
             ShowBannerAndPost = true;
+            return true;
         }
+        try
+        {
+            if (!IsCurrent()) return;
+            ApplyContent(_hoYoPlayService.GetCachedGameContent(game));
+            var request = refresh ? _refreshContent(game, token) : _fetchContent(game, token);
+            if (!HasContent() && await Task.WhenAny(request, Task.Delay(180, token)) != request && IsCurrent())
+                IsContentLoading = true;
+            var content = await request;
+            if (!IsCurrent()) return;
+            if (!ApplyContent(content) && !HasContent())
+            {
+                LoadStatusText = Lang.HoyolabToolboxPage_NoData;
+                ShowLoadFailure = true;
+            }
+        }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
+            if (IsCurrent() && !HasContent())
+            {
+                LoadStatusText = Lang.Common_Failed;
+                ShowLoadFailure = true;
+            }
             _logger.LogError(ex, "Get game launcher content ({CurrentGameId})", CurrentGameId);
         }
+        finally { if (version == _loadVersion) IsContentLoading = false; }
+    }
+
+    [RelayCommand]
+    private Task RetryContentAsync() => UpdateGameContentAsync(true);
+
+    private void UpdateBannerTimer()
+    {
+        if (IsLoaded && !RuntimeBudget.Reduced && !_suspended && !_pointerOverBanner && AppConfig.EnableBannerAndPost && Banners?.Count > 1)
+            _bannerTimer.Start();
+        else _bannerTimer.Stop();
     }
 
 
@@ -192,6 +275,7 @@ public sealed partial class GameBannerAndPost : UserControl
 
     private async Task UpdateGameNoticeAlertAsync()
     {
+        if (!IsLoaded || !AppConfig.EnableBannerAndPost) return;
         try
         {
             if (GameFeatureConfig.FromGameId(CurrentGameId).InGameNoticesWindow)
@@ -209,9 +293,14 @@ public sealed partial class GameBannerAndPost : UserControl
             }
             else
             {
-                IsGameNoticesAlert = await _gameNoticeService.IsNoticeAlertAsync(CurrentGameId.GameBiz);
+                var game = CurrentGameId;
+                int version = _loadVersion;
+                var token = _contentCancellation?.Token ?? default;
+                bool alert = await _gameNoticeService.IsNoticeAlertAsync(game.GameBiz, token);
+                if (IsLoaded && version == _loadVersion && game == CurrentGameId) IsGameNoticesAlert = alert;
             }
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Get game launcher content ({CurrentGameId})", CurrentGameId);
@@ -285,6 +374,7 @@ public sealed partial class GameBannerAndPost : UserControl
 
     private void Grid_BannerContainer_PointerEntered(object sender, PointerRoutedEventArgs e)
     {
+        _pointerOverBanner = true;
         _bannerTimer.Stop();
         Border_PipsPager.Visibility = Visibility.Visible;
     }
@@ -293,7 +383,8 @@ public sealed partial class GameBannerAndPost : UserControl
 
     private void Grid_BannerContainer_PointerExited(object sender, PointerRoutedEventArgs e)
     {
-        _bannerTimer.Start();
+        _pointerOverBanner = false;
+        UpdateBannerTimer();
         Border_PipsPager.Visibility = Visibility.Collapsed;
     }
 

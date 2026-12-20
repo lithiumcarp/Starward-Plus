@@ -18,6 +18,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using ZiggyCreatures.Caching.Fusion;
 
 namespace Starward.Features.GameRecord.Genshin;
 
@@ -99,10 +100,14 @@ internal class GameRecordGenshinService : GameRecordServiceBase
         if (forceUpdate || !_cache.TryGetValue(key, out GenshinDailyNote? note))
         {
             note = await client.GetGenshinDailyNoteAsync(role, cancellationToken);
-            _cache.Set(key, note, TimeSpan.FromMinutes(5));
+            _cache.Set(key, note, TimeSpan.FromMinutes(1));
         }
         return note!;
     }
+
+
+
+
 
 
 

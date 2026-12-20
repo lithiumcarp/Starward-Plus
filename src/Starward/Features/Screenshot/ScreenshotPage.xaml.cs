@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -29,8 +29,9 @@ public sealed partial class ScreenshotPage : PageBase
 
     private readonly ILogger<ScreenshotPage> _logger = AppConfig.GetLogger<ScreenshotPage>();
 
-
     private readonly HoYoPlayService _hoyoplayService = AppConfig.GetService<HoYoPlayService>();
+
+    private readonly GameLauncherService _gameLauncherService = AppConfig.GetService<GameLauncherService>();
 
 
 
@@ -201,7 +202,7 @@ public sealed partial class ScreenshotPage : PageBase
         try
         {
             string? backupFolder = null, screenshotFolder = null;
-            string? name = GameLauncherService.GetGameExeName(CurrentGameBiz)?.Replace(".exe", "");
+            string? name = (await _gameLauncherService.GetGameExeNameAsync(CurrentGameId, UnloadCancellationToken))?.Replace(".exe", "");
             string? relativePath = CurrentGameBiz.Game switch
             {
                 GameBiz.hk4e => "ScreenShot",
@@ -360,7 +361,7 @@ public sealed partial class ScreenshotPage : PageBase
                 CurrentGameId = this.CurrentGameId,
                 XamlRoot = this.XamlRoot,
             };
-            await dialog.ShowAsync();
+            await ShowGameDialogAsync(dialog);
             if (dialog.FolderChanged)
             {
                 string folder = string.Join(';', dialog.Folders.Where(x => x.CanRemove).Select(x => x.Folder));

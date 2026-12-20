@@ -44,7 +44,7 @@
             <TextBlock HorizontalAlignment="Center"
                        FontSize="16"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                       Text="{x:Bind lang:Lang.HoyolabToolboxPage_NoData}" />
+                       Text="{x:Bind lang:Lang.HoyolabToolboxPage_NoData, Mode=OneTime}" />
         </StackPanel>
 
         <StackPanel Margin="0,24,0,0"
@@ -60,7 +60,7 @@
                             Orientation="Horizontal"
                             Spacing="8">
                     <FontIcon FontSize="16" Glyph="&#xE72C;" />
-                    <TextBlock Text="{x:Bind lang:Lang.Common_Refresh}" />
+                    <TextBlock Text="{x:Bind lang:Lang.Common_Refresh, Mode=OneTime}" />
                 </StackPanel>
             </Button>
             <Button Height="36"
@@ -74,7 +74,7 @@
                             Orientation="Horizontal"
                             Spacing="8">
                     <FontIcon FontSize="16" Glyph="&#xE9D9;" />
-                    <TextBlock Text="{x:Bind lang:Lang.Common_Summary}" />
+                    <TextBlock Text="{x:Bind lang:Lang.Common_Summary, Mode=OneTime}" />
                 </StackPanel>
             </Button>
         </StackPanel>
@@ -130,7 +130,7 @@
                 <Grid>
                     <!--  统计周期  -->
                     <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}">
-                        <Run Text="{x:Bind lang:Lang.ForgottenHallPage_Period}" />
+                        <Run Text="{x:Bind lang:Lang.ForgottenHallPage_Period, Mode=OneTime}" />
                         <Run Text="" />
                         <Run Text="{x:Bind CurrentInfo.Schedule.StartDateTime.ToString('yyyy/MM/dd', x:Null)}" />
                         <Run Text=" - " />
@@ -146,7 +146,7 @@
                     <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
                         <TextBlock FontSize="16"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                   Text="{x:Bind lang:Lang.ImaginariumTheaterPage_BestRecord}" />
+                                   Text="{x:Bind lang:Lang.ImaginariumTheaterPage_BestRecord, Mode=OneTime}" />
                         <sc:CachedImage Width="24"
                                         Height="24"
                                         Margin="8,0,0,0"
@@ -160,9 +160,9 @@
                     <cwc:Segmented x:Name="Segmented_PlayerMode"
                                    HorizontalAlignment="Right"
                                    SelectionChanged="Segmented_PlayerMode_SelectionChanged">
-                        <cwc:SegmentedItem Content="{x:Bind lang:Lang.StygianOnslaughtPage_SinglePlayer}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <cwc:SegmentedItem Content="{x:Bind lang:Lang.StygianOnslaughtPage_SinglePlayer, Mode=OneTime}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <cwc:SegmentedItem x:Name="SegmentedItem_MultiPlayer"
-                                           Content="{x:Bind lang:Lang.StygianOnslaughtPage_CoOp}"
+                                           Content="{x:Bind lang:Lang.StygianOnslaughtPage_CoOp, Mode=OneTime}"
                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </cwc:Segmented>
 
@@ -201,7 +201,7 @@
                                             VerticalAlignment="Center"
                                             Orientation="Horizontal"
                                             Spacing="12">
-                                    <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.StygianOnslaughtPage_BattleTime}" />
+                                    <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.StygianOnslaughtPage_BattleTime, Mode=OneTime}" />
                                     <TextBlock Grid.Row="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
                                         <Run Text="{x:Bind Second}" /><Run Text="s" />
                                     </TextBlock>

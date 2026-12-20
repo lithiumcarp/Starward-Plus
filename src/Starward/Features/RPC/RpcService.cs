@@ -1,4 +1,4 @@
-﻿using Grpc.Core;
+using Grpc.Core;
 using Grpc.Net.Client;
 using System;
 using System.ComponentModel;
@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Net.Http;
 using System.Security.Cryptography;
+using System.Text;
 using System.Threading.Tasks;
 
 namespace Starward.Features.RPC;
@@ -13,16 +14,18 @@ namespace Starward.Features.RPC;
 internal static class RpcService
 {
 
-    public const string StartupMagic = "zb8L3ShgFjeyDxeA";
+    public const string StartupMagic = PlusIdentity.RpcMagic;
 
-    public static string PipeName => $"Starward.RPC/{Process.GetCurrentProcess().SessionId}/{AppConfig.AppVersion}";
+    public static string PipeName => PlusIdentity.RpcPipeName(Process.GetCurrentProcess().SessionId, AppConfig.AppVersion) + "/" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Authorization)))[..24];
 
-    public static string Authorization => field ??= RandomNumberGenerator.GetHexString(16);
+    public static string Authorization { get; private set; } = RandomNumberGenerator.GetHexString(64);
+    internal static void UseAuthorization(string authorization) => Authorization = RpcStartupSecurity.ValidAuthorization(authorization)
+        ? authorization : throw new ArgumentException("Invalid RPC authorization.");
 
 
     public static bool CheckRpcServerRunning()
     {
-        var instance = App.FindInstanceForKey("Starward.RPC");
+        var instance = App.FindInstanceForKey(PlusIdentity.RpcInstanceKey);
         return instance is not null && !instance.IsCurrent;
     }
 
@@ -54,7 +57,7 @@ internal static class RpcService
                     Verb = "runas",
                     UseShellExecute = true,
                     CreateNoWindow = true,
-                    Arguments = $"rpc {StartupMagic} {Environment.ProcessId} {Authorization}",
+                    Arguments = $"rpc {StartupMagic} {Environment.ProcessId} {Authorization} {PlusIdentity.ChildRootArgument}",
                 });
             }
             //try

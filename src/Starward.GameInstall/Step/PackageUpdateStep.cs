@@ -1,9 +1,10 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Starward.Core.HoYoPlay;
 using Starward.GameInstall.Model;
 using Starward.GameInstall.Service;
 using System.Text.Json;
+using Starward.Setup.Core;
 
 namespace Starward.GameInstall.Step;
 
@@ -62,7 +63,7 @@ internal class PackageUpdateStep : PackageStepBase
         _context.NetworkTotalBytes = totalSize;
         _logger.LogInformation("Start downloading {count} package files, total: {totalSize} bytes.", _packageFiles.Count, totalSize);
 
-        await _polly.ForEachAsync(_packageFiles, cancellation, async (item, token) =>
+        await _polly.ForEachAsync(_packageFiles, _context.DownloadParallelism, cancellation, async (item, token) =>
         {
             string path = Path.Combine(_context.InstallPath, Helper.GetUrlFileName(item.Url));
             await DownloadFileAndVerifyAsync(path, item.Url, item.Size, item.MD5, token).ConfigureAwait(false);
@@ -115,13 +116,17 @@ internal class PackageUpdateStep : PackageStepBase
             {
                 _logger.LogInformation("Patch {count} files by hdifffiles.txt.", hdiffFiles.Count);
                 double increase = percentRatio / hdiffFiles.Count;
-                await Parallel.ForEachAsync(hdiffFiles, cancellation, async (item, token) =>
+                await Parallel.ForEachAsync(hdiffFiles, new ParallelOptions
+                {
+                    MaxDegreeOfParallelism = Math.Max(1, _context.PatchParallelism),
+                    CancellationToken = cancellation,
+                }, async (item, token) =>
                 {
                     if (item is null)
                     {
                         return;
                     }
-                    string target = Path.GetFullPath(Path.Join(_context.InstallPath, item.RemoteName));
+                    string target = GamePathBoundary.Resolve(_context.InstallPath, item.RemoteName);
                     string diff = target + ".hdiff";
                     try
                     {
@@ -134,6 +139,7 @@ internal class PackageUpdateStep : PackageStepBase
                     catch (Exception ex)
                     {
                         _logger.LogWarning(ex, "Patch file failed, path: {path}.", target);
+                        throw;
                     }
                     lock (lockObj)
                     {
@@ -153,14 +159,18 @@ internal class PackageUpdateStep : PackageStepBase
             {
                 _logger.LogInformation("Patch {count} files by hdiffmap.json.", diffMapItems.Count);
                 double increase = percentRatio / diffMapItems.Count;
-                await Parallel.ForEachAsync(diffMapItems, cancellation, async (item, token) =>
+                await Parallel.ForEachAsync(diffMapItems, new ParallelOptions
                 {
-                    string source = Path.GetFullPath(Path.Join(_context.InstallPath, item.SourceFileName));
-                    string target = Path.GetFullPath(Path.Join(_context.InstallPath, item.TargetFileName));
-                    string diff = Path.GetFullPath(Path.Join(_context.InstallPath, item.PatchFileName));
+                    MaxDegreeOfParallelism = Math.Max(1, _context.PatchParallelism),
+                    CancellationToken = cancellation,
+                }, async (item, token) =>
+                {
+                    string source = GamePathBoundary.Resolve(_context.InstallPath, item.SourceFileName);
+                    string target = GamePathBoundary.Resolve(_context.InstallPath, item.TargetFileName);
+                    string diff = GamePathBoundary.Resolve(_context.InstallPath, item.PatchFileName);
                     try
                     {
-                        await PatchFileAsync(source, diff, target, token).ConfigureAwait(false);
+                        await PatchFileAsync(source, diff, target, token, item.TargetFileSize, item.TargetFileMd5).ConfigureAwait(false);
                         if (File.Exists(diff))
                         {
                             File.Delete(diff);
@@ -169,6 +179,7 @@ internal class PackageUpdateStep : PackageStepBase
                     catch (Exception ex)
                     {
                         _logger.LogWarning(ex, "Patch file failed, target: {target}.", target);
+                        throw;
                     }
                     lock (lockObj)
                     {
@@ -190,7 +201,8 @@ internal class PackageUpdateStep : PackageStepBase
                 {
                     continue;
                 }
-                string target = Path.Combine(_context.InstallPath, line);
+                cancellation.ThrowIfCancellationRequested();
+                string target = GamePathBoundary.Resolve(_context.InstallPath, line);
                 if (File.Exists(target))
                 {
                     File.Delete(target);
@@ -202,12 +214,14 @@ internal class PackageUpdateStep : PackageStepBase
     }
 
 
-    private async Task PatchFileAsync(string source, string diff, string target, CancellationToken cancellation)
+    private async Task PatchFileAsync(string source, string diff, string target, CancellationToken cancellation, long? expectedSize = null, string? expectedMd5 = null)
     {
+        if (expectedSize is { } size && !string.IsNullOrWhiteSpace(expectedMd5) &&
+            await HashService.CheckFileMD5Async(target, size, expectedMd5, cancellation).ConfigureAwait(false)) return;
+        if (!File.Exists(diff) && File.Exists(target)) return;
         if (!File.Exists(source) || !File.Exists(diff))
         {
-            _logger.LogWarning("Patch file not found, source: {source}, diff: {diff}.", source, diff);
-            return;
+            throw new FileNotFoundException("更新所需的源文件或差分文件缺失。", !File.Exists(source) ? source : diff);
         }
         string tmp = target + ".tmp";
         try
@@ -215,7 +229,7 @@ internal class PackageUpdateStep : PackageStepBase
             using FileStream fs_source = File.OpenRead(source);
             using FileStream fs_diff = File.OpenRead(diff);
             using FileStream fs_target = File.Create(tmp);
-            await HPatch.HPatch.PatchAsync(fs_source, fs_diff, fs_target, cancellationToken: cancellation);
+            await HPatch.HPatch.PatchAsync(fs_source, fs_diff, fs_target, cancellation);
         }
         catch (Exception ex)
         {
@@ -224,14 +238,20 @@ internal class PackageUpdateStep : PackageStepBase
             {
                 File.Delete(tmp);
             }
-            return;
+            throw;
         }
+        if (expectedSize is { } expected && !string.IsNullOrWhiteSpace(expectedMd5) &&
+            !await HashService.CheckFileMD5Async(tmp, expected, expectedMd5, cancellation).ConfigureAwait(false))
+        {
+            File.Delete(tmp);
+            throw new InvalidDataException("差分合并结果校验失败。");
+        }
+        File.Move(tmp, target, true);
         if (!string.Equals(source, target, StringComparison.OrdinalIgnoreCase))
         {
             File.Delete(source);
             HardLinkService.DeleteGameFileItem(source);
         }
-        File.Move(tmp, target, true);
         if (await HashService.GetFileMD5Async(target, cancellation).ConfigureAwait(false) is string md5)
         {
             HardLinkService.InsertGameFileItem(_context.GameId, target, new FileInfo(target).Length, md5);

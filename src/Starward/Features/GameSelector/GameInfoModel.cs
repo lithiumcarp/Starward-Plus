@@ -1,5 +1,7 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using Starward.Core.HoYoPlay;
+using Starward.Helpers;
+using Microsoft.UI.Xaml.Media;
 
 
 namespace Starward.Features.GameSelector;
@@ -7,6 +9,7 @@ namespace Starward.Features.GameSelector;
 public class GameInfoModel : ObservableObject
 {
     public GameInfo GameInfo { get; set; }
+    public FontFamily GameFontFamily => GameTypography.ForGame(GameInfo.GameBiz.Value) ?? FontFamily.XamlAutoFontFamily;
 
     public bool IsPinned { get; set => SetProperty(ref field, value); }
 

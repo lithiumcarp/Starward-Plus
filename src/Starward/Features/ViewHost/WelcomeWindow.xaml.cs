@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -111,14 +111,14 @@ public sealed partial class WelcomeWindow : WindowBase
             }
             else if (AppConfig.IsAppInRemovableStorage)
             {
-                UserDataFolder = Path.Combine(Path.GetPathRoot(AppContext.BaseDirectory)!, ".StarwardData");
+                UserDataFolder = PlusIdentity.Paths.UserData;
             }
             else
             {
 #if DEBUG
-                UserDataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Starward");
+                UserDataFolder = PlusIdentity.Paths.UserData;
 #else
-                UserDataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Starward");
+                UserDataFolder = PlusIdentity.Paths.UserData;
 #endif
             }
         }
